@@ -82,9 +82,12 @@ Use `--data-dir some\folder` to keep test data separate, and `--port` to use ano
 
 1. Decide on the new version number (it only changes with the owner's approval) and set
    `__version__` in `hxihelper/__init__.py`.
-2. Commit, then tag and push, e.g. `git tag vX.Y.Z` and `git push origin main vX.Y.Z`.
-3. The **Release** workflow tests the code, builds the installer on Windows, and publishes a GitHub
-   Release. Running copies of HXIHelper will mention the new version within a day.
+2. Commit and push to `main`.
+3. On GitHub, open **Releases → Draft a new release**, create the tag `vX.Y.Z` on `main`, give it a
+   title, and publish it.
+4. The **Release** workflow tests the code, builds the installer on Windows, and attaches it to that
+   release, adding install instructions below your notes. Running copies of HXIHelper will mention
+   the new version within a day.
 
 To build an installer on your own PC instead, install [Inno Setup 6](https://jrsoftware.org/isdl.php)
 and run `powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1`.

@@ -1,9 +1,11 @@
-# Builds the Windows installer. Pushing a tag like v0.1.0 also publishes a
-# GitHub Release with the installer attached (which the app's update check reads).
+# Builds the Windows installer and attaches it to a GitHub Release (which the
+# app's update check reads). Runs when a release is published on GitHub
+# (Releases -> Draft a new release -> new tag vX.Y.Z), or by hand from the
+# Actions tab, which builds the installer as a downloadable artifact only.
 name: Release
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
 permissions:
   contents: write
@@ -18,7 +20,7 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - run: python -m pytest -q
       - name: Check the tag matches the app version
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'release'
         shell: pwsh
         run: |
           $v = python -c "import hxihelper; print(hxihelper.__version__)"
@@ -31,25 +33,16 @@ jobs:
         run: |
           $v = python -c "import hxihelper; print(hxihelper.__version__)"
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" packaging\installer.iss
-      - name: Read the release title from the tag
-        if: startsWith(github.ref, 'refs/tags/')
-        id: tag
-        shell: bash
-        run: |
-          # actions/checkout drops annotated-tag messages; fetch the tag itself.
-          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
-          title="$(git for-each-ref "refs/tags/${GITHUB_REF_NAME}" --format='%(contents:subject)')"
-          echo "title=${GITHUB_REF_NAME}${title:+ — $title}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: HXIHelper-installer
           path: dist/HXIHelper-Setup-*.exe
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
-          name: ${{ steps.tag.outputs.title }}
           files: dist/HXIHelper-Setup-*.exe
+          append_body: true
           body: |
             Download **HXIHelper-Setup-*.exe** below and run it. No administrator rights needed.
 
