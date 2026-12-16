@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import th %}
+{% block content %}
+<h1>Weapons / Armor</h1>
+<form class="filters" method="get" action="/equipment">
+  <input type="search" name="q" value="{{ text }}" placeholder="Find an item by name…" autofocus>
+  {% if sort.key != 'level' or sort.desc %}<input type="hidden" name="sort" value="{{ sort.key }}"><input type="hidden" name="dir" value="{{ sort.dir }}">{% endif %}
+  <select name="cat" aria-label="Weapon type or armor slot">
+    <option value="">All types</option>
+    <optgroup label="Weapons">
+      {% for c, kind, n in weapon_cats %}<option value="{{ c }}" {% if category == c %}selected{% endif %}>{{ c|replace('_', ' ') }} ({{ n }})</option>{% endfor %}
+    </optgroup>
+    <optgroup label="Armor">
+      {% for c, kind, n in armor_cats %}<option value="{{ c }}" {% if category == c %}selected{% endif %}>{{ c|replace('_', ' ') }} ({{ n }})</option>{% endfor %}
+    </optgroup>
+  </select>
+  <select name="slot" aria-label="Equipment slot">
+    <option value="">Any slot</option>
+    {% for s in slots %}<option value="{{ s }}" {% if slot == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+  </select>
+  <select name="job" aria-label="Job">
+    <option value="">Any job</option>
+    {% for j in jobs %}<option value="{{ j }}" {% if job == j %}selected{% endif %}>{{ j }}</option>{% endfor %}
+  </select>
+  <label>Level <input type="number" name="min" min="0" max="120" value="{{ min if min is not none else '' }}" class="num">
+    – <input type="number" name="max" min="0" max="120" value="{{ max if max is not none else '' }}" class="num"></label>
+  <button class="btn">Show</button>
+  {% if text or category or slot or job or min is not none or max is not none %}<a href="/equipment" class="muted">Clear</a>{% endif %}
+</form>
+
+<div class="toolbar">
+  <span class="muted">{{ "{:,}".format(rows|length) }} item{{ '' if rows|length == 1 else 's' }}{% if truncated %} shown — there are more; narrow the filters to see them{% endif %}{% if hidden %} · {{ hidden }} out-of-era hidden{% endif %}</span>
+  <label class="toggle"><input type="checkbox" id="show-ooe" {% if show_ooe %}checked{% endif %}> Show out-of-era items</label>
+</div>
+
+{% if rows %}
+<table class="data">
+  <thead><tr>{{ th('Name', 'name', sort, link) }}{{ th('Type', 'type', sort, link) }}{{ th('Lv.', 'level', sort, link, 'c') }}{{ th('Jobs', 'jobs', sort, link) }}{{ th('Stats', 'stats', sort, link) }}</tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="{% if r.out_of_era %}ooe{% endif %}">
+      <td><a href="{{ item_url(r.key) }}">{{ r.name }}</a>
+        {% if r.out_of_era %} <span class="badge ooe" title="{{ 'Set by you' if r.override is not none else 'Marked by the wiki' }}">out of era</span>{% endif %}
+        {% if r.title and not r.has_details %} <span class="pending" title="Details not downloaded yet">…</span>{% endif %}</td>
+      <td class="small">{{ r.type_label }}</td>
+      <td class="c">{{ r.level if r.level is not none else '' }}</td>
+      <td class="small jobs">{{ r.jobs }}</td>
+      <td class="small">{% if r.kind == 'weapon' %}DMG {{ r.damage if r.damage is not none else '?' }} · Delay {{ r.delay if r.delay is not none else '?' }}{% if r.stats %}<br>{% endif %}{% endif %}{{ r.stats|nl2br }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% elif not weapon_cats and not armor_cats %}
+<div class="card"><p>No weapons or armor yet. Click <strong>⟳ Update</strong> to download the item lists (about 5 minutes).</p></div>
+{% else %}
+<p>No items match.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page_title %}{{ page_title }} · {% endif %}HXIHelper</title>
+<link rel="icon" href="/static/icon.png">
+<link rel="stylesheet" href="/static/app.css?v={{ version }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><img src="/static/icon.png" alt="" width="22" height="22"> HXIHelper</a>
+  <nav>
+    {% for m in modules %}
+    <a href="{{ m.nav_path }}" class="{% if path.startswith(m.nav_path) %}active{% endif %}">{{ m.title }}</a>
+    {% endfor %}
+  </nav>
+  <div class="spacer"></div>
+  <button type="button" class="btn" id="update-btn" title="Download new and changed data from horizonffxi.wiki">⟳ Update</button>
+</header>
+
+{% if latest_release %}
+<div class="banner">
+  HXIHelper {{ latest_release.version }} is available (you have {{ version }}).
+  <a href="{{ latest_release.url }}" target="_blank" rel="noopener">Download it from GitHub</a>
+</div>
+{% endif %}
+
+<div id="jobs" class="jobs" aria-live="polite"></div>
+
+<main class="layout{% if note_key %} with-notes{% endif %}">
+  <div class="content">
+    {% block content %}{% endblock %}
+  </div>
+  {% if note_key %}
+  <aside class="notes-col">
+    {% include "_notes.html" %}
+  </aside>
+  {% endif %}
+</main>
+
+<footer class="footer">
+  HXIHelper {{ version }} · data from <a href="https://horizonffxi.wiki" target="_blank" rel="noopener">horizonffxi.wiki</a>
+  · runs only on this computer
+</footer>
+<script src="/static/app.js?v={{ version }}"></script>
+</body>
+</html>

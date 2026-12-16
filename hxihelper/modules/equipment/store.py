@@ -1,0 +1,249 @@
+"""Weapons / Armor tables in wiki.db.
+
+* ``equip_items``   - one row per item, rebuilt from the slot/type list pages.
+* ``equip_details`` - parsed item pages, filled in slowly by the background
+  download; kept across refreshes and re-fetched only when the page changed.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+from ...db import Database, set_meta
+from ...web.sorting import Sort, order_by
+from .parser import ItemDetails, ListItem, jobs_norm
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS equip_items (
+    key TEXT PRIMARY KEY,         -- lower-cased name
+    name TEXT NOT NULL,
+    title TEXT,                   -- wiki page title; NULL when the wiki has no page yet
+    category TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    slot TEXT,
+    weapon_type TEXT,
+    shield_type TEXT,
+    level INTEGER,
+    level_text TEXT,
+    jobs TEXT,
+    jobs_norm TEXT,
+    damage INTEGER,
+    delay INTEGER,
+    dps REAL,
+    stats TEXT,
+    horizon TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_ei_slot ON equip_items(slot, level);
+CREATE INDEX IF NOT EXISTS idx_ei_cat ON equip_items(category, level);
+CREATE INDEX IF NOT EXISTS idx_ei_name ON equip_items(name COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_ei_title ON equip_items(title);
+CREATE TABLE IF NOT EXISTS equip_details (
+    title TEXT PRIMARY KEY,
+    data TEXT NOT NULL,           -- ItemDetails as JSON
+    wiki_out_of_era INTEGER NOT NULL DEFAULT 0,
+    lastmod TEXT,                 -- sitemap date of the page when fetched
+    fetched_at TEXT NOT NULL
+);
+"""
+
+
+@dataclass
+class ItemRow:
+    key: str
+    name: str
+    title: str | None
+    category: str
+    kind: str
+    slot: str
+    weapon_type: str | None
+    shield_type: str | None
+    level: int | None
+    level_text: str
+    jobs: str
+    damage: int | None
+    delay: int | None
+    dps: float | None
+    stats: str
+    horizon: str
+    has_details: bool
+    wiki_out_of_era: bool
+    override: bool | None
+
+    @property
+    def out_of_era(self) -> bool:
+        return self.override if self.override is not None else self.wiki_out_of_era
+
+    @property
+    def type_label(self) -> str:
+        if self.kind == "weapon":
+            return f"{self.weapon_type} ({self.slot})" if self.slot in ("Ranged", "Ammo") else self.weapon_type or ""
+        if self.shield_type:
+            return f"Shield ({self.shield_type})"
+        return self.slot
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+_ROW_SQL = """
+SELECT i.*, d.title IS NOT NULL AS has_details, COALESCE(d.wiki_out_of_era, 0) AS wiki_ooe,
+       o.out_of_era AS override
+FROM equip_items i
+LEFT JOIN equip_details d ON d.title = i.title
+LEFT JOIN u.era_overrides o ON o.item_key = i.key
+"""
+
+
+def _row(r: sqlite3.Row) -> ItemRow:
+    return ItemRow(
+        key=r["key"], name=r["name"], title=r["title"], category=r["category"], kind=r["kind"],
+        slot=r["slot"] or "", weapon_type=r["weapon_type"], shield_type=r["shield_type"],
+        level=r["level"], level_text=r["level_text"] or "", jobs=r["jobs"] or "",
+        damage=r["damage"], delay=r["delay"], dps=r["dps"], stats=r["stats"] or "",
+        horizon=r["horizon"] or "", has_details=bool(r["has_details"]),
+        wiki_out_of_era=bool(r["wiki_ooe"]),
+        override=None if r["override"] is None else bool(r["override"]),
+    )
+
+
+class EquipmentStore:
+    """``db`` must have the user database attached as ``u`` (for overrides)."""
+
+    def __init__(self, db: Database):
+        self.db = db
+        db.add_schema(SCHEMA)
+
+    # ----------------------------------------------------------------- lists
+    def replace_list_items(self, items: list[ListItem]) -> int:
+        def q(con):
+            con.execute("DELETE FROM equip_items")
+            seen = set()
+            for it in items:
+                if it.key in seen:
+                    continue  # the same item listed twice (rare): first one wins
+                seen.add(it.key)
+                con.execute(
+                    """INSERT INTO equip_items VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (it.key, it.name, it.title, it.category, it.kind, it.slot, it.weapon_type,
+                     it.shield_type, it.level, it.level_text, it.jobs, jobs_norm(it.jobs),
+                     it.damage, it.delay, it.dps, it.stats, it.horizon),
+                )
+            # Details for pages no longer listed anywhere are dropped.
+            con.execute("DELETE FROM equip_details WHERE title NOT IN "
+                        "(SELECT title FROM equip_items WHERE title IS NOT NULL)")
+            set_meta(con, "equipment_lists_updated_at", _now())
+            return len(seen)
+        return self.db.call(q)
+
+    # --------------------------------------------------------------- details
+    def save_details(self, title: str, details: ItemDetails, lastmod: str | None) -> None:
+        def q(con):
+            con.execute(
+                "INSERT OR REPLACE INTO equip_details VALUES (?,?,?,?,?)",
+                (title, json.dumps(details.to_dict()), int(details.wiki_out_of_era), lastmod, _now()),
+            )
+        self.db.call(q)
+
+    def get_details(self, title: str) -> dict | None:
+        def q(con):
+            row = con.execute("SELECT data, lastmod, fetched_at FROM equip_details WHERE title = ?",
+                              (title,)).fetchone()
+            if row is None:
+                return None
+            data = json.loads(row["data"])
+            data["_fetched_at"] = row["fetched_at"]
+            return data
+        return self.db.call(q)
+
+    def pending_titles(self, limit: int | None = None) -> list[str]:
+        """Item pages still to download: never fetched, or edited on the wiki
+        since we fetched them. Lowest level first (spec §5.2)."""
+        sql = """
+            SELECT i.title FROM equip_items i
+            LEFT JOIN equip_details d ON d.title = i.title
+            LEFT JOIN sitemap s ON s.title = i.title
+            WHERE i.title IS NOT NULL
+              AND (d.title IS NULL OR (s.lastmod IS NOT NULL AND (d.lastmod IS NULL OR s.lastmod > d.lastmod)))
+            GROUP BY i.title
+            ORDER BY MIN(i.level IS NULL), MIN(i.level), i.title
+        """ + (f" LIMIT {int(limit)}" if limit else "")
+        return self.db.call(lambda con: [r[0] for r in con.execute(sql)])
+
+    def counts(self) -> dict:
+        def q(con):
+            total = con.execute("SELECT COUNT(*) FROM equip_items").fetchone()[0]
+            with_page = con.execute(
+                "SELECT COUNT(DISTINCT title) FROM equip_items WHERE title IS NOT NULL").fetchone()[0]
+            detailed = con.execute(
+                "SELECT COUNT(*) FROM equip_details d JOIN (SELECT DISTINCT title FROM equip_items) i "
+                "ON i.title = d.title").fetchone()[0]
+            return {"items": total, "pages": with_page, "detailed": detailed}
+        return self.db.call(q)
+
+    def sitemap_lastmod(self, title: str) -> str | None:
+        return self.db.call(lambda con: (con.execute(
+            "SELECT lastmod FROM sitemap WHERE title = ?", (title,)).fetchone() or [None])[0])
+
+    # ------------------------------------------------------------------ read
+    def get_item(self, key: str) -> ItemRow | None:
+        def q(con):
+            r = con.execute(_ROW_SQL + " WHERE i.key = ?", (key,)).fetchone()
+            return _row(r) if r else None
+        return self.db.call(q)
+
+    def has_item(self, name: str) -> bool:
+        return self.db.call(lambda con: con.execute(
+            "SELECT 1 FROM equip_items WHERE key = ?", (name.strip().lower(),)).fetchone() is not None)
+
+    SORTS = {
+        "name": "i.name COLLATE NOCASE",
+        "type": "COALESCE(i.weapon_type, CASE WHEN i.shield_type IS NOT NULL THEN 'Shield' END, i.slot) COLLATE NOCASE",
+        "level": "i.level",
+        "jobs": "NULLIF(i.jobs, '') COLLATE NOCASE",
+        # Weapons sort by damage; armor by its stats text.
+        "stats": "CASE WHEN i.kind = 'weapon' THEN printf('%06d', i.damage) ELSE NULLIF(i.stats, '') END",
+    }
+
+    def search(self, text: str = "", category: str | None = None, slot: str | None = None,
+               job: str | None = None, min_level: int | None = None, max_level: int | None = None,
+               show_out_of_era: bool = False, limit: int = 3000,
+               sort: Sort | None = None) -> tuple[list[ItemRow], int]:
+        """Returns (rows, number of out-of-era rows hidden). Sorted over the
+        whole result set; one extra row is fetched to signal truncation."""
+        where, params = [], []
+        if text:
+            where.append("i.name LIKE ? ESCAPE '\\'")
+            params.append("%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
+        if category:
+            where.append("i.category = ?"); params.append(category)
+        if slot:
+            where.append("i.slot = ?"); params.append(slot)
+        if job:
+            where.append("(i.jobs_norm LIKE ? OR i.jobs_norm = ' ALL ')"); params.append(f"% {job} %")
+        if min_level is not None:
+            where.append("COALESCE(i.level, 0) >= ?"); params.append(min_level)
+        if max_level is not None:
+            where.append("COALESCE(i.level, 0) <= ?"); params.append(max_level)
+        base_where = " AND ".join(where)
+        era = "COALESCE(o.out_of_era, d.wiki_out_of_era, 0)"
+        sql = _ROW_SQL + (" WHERE " + base_where if base_where else "")
+
+        def q(con):
+            hidden = 0
+            if not show_out_of_era:
+                hidden_sql = _ROW_SQL + " WHERE " + (base_where + " AND " if base_where else "") + f"{era} = 1"
+                hidden = con.execute(f"SELECT COUNT(*) FROM ({hidden_sql})", params).fetchone()[0]
+            full = sql + ("" if show_out_of_era else (" AND " if base_where else " WHERE ") + f"{era} = 0")
+            full += " " + order_by(sort or Sort("level"), self.SORTS, "i.name COLLATE NOCASE, i.key") + " LIMIT ?"
+            rows = [_row(r) for r in con.execute(full, [*params, limit + 1])]
+            return rows, hidden
+        return self.db.call(q)
+
+    def categories(self) -> list[tuple[str, str, int]]:
+        """(category, kind, count)"""
+        return self.db.call(lambda con: [tuple(r) for r in con.execute(
+            "SELECT category, kind, COUNT(*) FROM equip_items GROUP BY category, kind ORDER BY kind DESC, category")])

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import th %}
+{% block content %}
+<h1>Fishing</h1>
+<form class="filters" method="get" action="/fishing">
+  <input type="search" name="q" value="{{ text }}" placeholder="Fish, bait, place or rod…" autofocus>
+  <select name="mode" aria-label="Search in">
+    {% for value, label in modes %}<option value="{{ value }}" {% if mode == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label><input type="checkbox" name="exact" value="1" {% if exact %}checked{% endif %}> Exact name</label>
+  <label>Skill <input type="number" name="min" min="0" max="120" value="{{ min if min is not none else '' }}" class="num">
+    – <input type="number" name="max" min="0" max="120" value="{{ max if max is not none else '' }}" class="num"></label>
+  {% if sort.key != 'level' or sort.desc %}<input type="hidden" name="sort" value="{{ sort.key }}"><input type="hidden" name="dir" value="{{ sort.dir }}">{% endif %}
+  <button class="btn">Search</button>
+  {% if text or min is not none or max is not none %}<a href="/fishing" class="muted">Clear</a>{% endif %}
+</form>
+<p class="muted">{{ "{:,}".format(rows|length) }} of {{ "{:,}".format(total) }} catches{% if truncated %} shown — there are more; narrow the search to see them{% endif %}</p>
+
+{% if rows %}
+<table class="data">
+  <thead><tr>{{ th('Fish', 'fish', sort, link) }}{{ th('Skill', 'level', sort, link, 'c') }}{{ th('Locations', 'locations', sort, link) }}{{ th('Bait', 'bait', sort, link) }}{{ th('Rods', 'rods', sort, link, 'c') }}</tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td><a href="{{ fish_url(r.key) }}">{{ r.name }}</a>{% if r.needs_verification %} <span class="warn" title="The wiki marks this entry as needing verification">⚠</span>{% endif %}</td>
+      <td class="c">{{ r.level_text or (r.level if r.level is not none else '?') }}</td>
+      <td class="small">{{ r.locations }}</td>
+      <td class="small">{% if r.bait_count %}{{ r.bait_preview }}{% if r.bait_count > 3 %} <span class="muted">+{{ r.bait_count - 3 }} more</span>{% endif %}{% endif %}</td>
+      <td class="c">{{ r.rod_count or '' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% elif not total %}
+<div class="card"><p>No fishing data yet. Click <strong>⟳ Update</strong> to download it from the wiki.</p></div>
+{% else %}
+<p>Nothing matches.</p>
+{% endif %}
+{% endblock %}

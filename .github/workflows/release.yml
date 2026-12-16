@@ -1,0 +1,57 @@
+# Builds the Windows installer. Pushing a tag like v0.1.0 also publishes a
+# GitHub Release with the installer attached (which the app's update check reads).
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q
+      - name: Check the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $v = python -c "import hxihelper; print(hxihelper.__version__)"
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} does not match hxihelper.__version__ ($v)" }
+      - run: pyinstaller --noconfirm packaging/hxihelper.spec
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $v = python -c "import hxihelper; print(hxihelper.__version__)"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" packaging\installer.iss
+      - name: Read the release title from the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        id: tag
+        shell: bash
+        run: |
+          # actions/checkout drops annotated-tag messages; fetch the tag itself.
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          title="$(git for-each-ref "refs/tags/${GITHUB_REF_NAME}" --format='%(contents:subject)')"
+          echo "title=${GITHUB_REF_NAME}${title:+ — $title}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HXIHelper-installer
+          path: dist/HXIHelper-Setup-*.exe
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ steps.tag.outputs.title }}
+          files: dist/HXIHelper-Setup-*.exe
+          body: |
+            Download **HXIHelper-Setup-*.exe** below and run it. No administrator rights needed.
+
+            Windows may show "Windows protected your PC" because the installer isn't code-signed.
+            Click **More info**, then **Run anyway**.

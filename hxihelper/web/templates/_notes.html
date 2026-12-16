@@ -1,0 +1,11 @@
+<details class="note-panel" {% if note %}open{% endif %}
+         data-key="{{ note_key }}" data-title="{{ note_title }}" data-url="{{ path_qs }}">
+  <summary>
+    <span>My notes</span>
+    <span class="note-status muted">{% if note %}saved{% endif %}</span>
+  </summary>
+  <div class="note-view{% if not note %} hidden{% endif %}" title="Click to edit">{{ note.body|linkify if note else '' }}</div>
+  <textarea class="note-edit{% if note %} hidden{% endif %}" rows="8"
+            placeholder="Private notes for this page. They stay on this computer and save as you type.">{{ note.body if note else '' }}</textarea>
+  <p class="note-hint muted">Private · saved on this computer only</p>
+</details>

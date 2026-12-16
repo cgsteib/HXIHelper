@@ -1,0 +1,386 @@
+# HXIHelper — Specification
+
+> Living document. Update it in the same step as any change in behaviour.
+> All decisions so far are confirmed (see §7). New suggestions are marked **(proposed)** until agreed.
+
+## 1. Purpose
+
+HXIHelper is a desktop companion app for players on **HorizonXI**, a private Final Fantasy XI
+server. It brings game reference data into one place and makes it quick to search
+offline. It also leaves room for player-specific tools to be added over time.
+
+**Audience:** mainly the author, with the option to share it with a few friends. That means:
+- Nobody should need developer tools or the command line to install or use it.
+- Installing per user must not require administrator rights.
+- First run explains itself: the database starts empty, and the app offers to download the data.
+- Each install works on its own: no accounts, no central server, and no data sent anywhere. The
+  only network requests are to the wiki and a once-a-day check of GitHub for a new version (§4).
+- It will not be distributed publicly, so a paid code-signing certificate isn't required. Friends
+  may see a Windows SmartScreen warning the first time they run the installer, and the install
+  instructions should say how to get past it.
+
+## 2. Scope
+
+HXIHelper is built from **modules**, and each module is one feature area. Modules are added one
+at a time and extended as needs grow. Each new module, and each change to an existing one, goes
+into this spec before it is implemented.
+
+| Module | Status | Summary |
+|---|---|---|
+| Crafting Recipes | Built | Browse and search all synthesis recipes (see §5.1) |
+| Weapons / Armor | Built | Equipment details, stats and how to obtain each item (see §5.2) |
+| Fishing | Built | Every fish with its skill level, where to catch it, bait and rods (see §5.3) |
+
+App-wide features that every module gets are described in §5.0: private notes, the out-of-era
+flag, and sortable tables.
+
+## 3. Technical constraints
+
+- **Delivery:** shipped as an **installer**. Installing it sets up everything needed to run
+  HXIHelper; the user doesn't have to install Python or any other dependency separately.
+- **Interface:** HXIHelper runs a **local web server**, and the user works with it in their own web
+  browser. There is no native desktop UI.
+- **Platform:** Windows is the primary platform
+- **Language:** Python 3.10+ for the server
+- **Concurrency:** asyncio throughout the server. Network I/O, such as wiki requests, is async, and
+  blocking or CPU-bound work (HTML parsing, SQLite) goes through `asyncio.to_thread`, so requests
+  are never stalled by a long job.
+- **Web server:** `aiohttp`, which also serves as the HTTP client for wiki downloads. Pages are
+  rendered on the server, with a little JavaScript where it helps (e.g. live job progress), rather
+  than a separate JavaScript front-end application.
+- **Storage:** local SQLite in a per-user data folder (`%LOCALAPPDATA%\HXIHelper`), kept separate
+  from the install folder so that reinstalls and upgrades keep the data. Two databases:
+  - **Reference data** (`wiki.db`): everything downloaded from the wiki. It can always be rebuilt
+    by downloading again, and refreshes may rewrite it freely.
+  - **User data** (`user.db`): anything the user creates, such as notes and out-of-era overrides.
+    Wiki refreshes never modify or delete it.
+- **Dependencies:** kept minimal and bundled by the installer
+
+## 4. Architecture
+
+- **Server:** an async Python web server that serves the browser UI and a JSON API the UI calls.
+  It listens on `127.0.0.1` **only**: HXIHelper is used on the computer it is installed on and is
+  never reachable from other devices. It uses port 8642 by default, configurable in `config.json` in
+  case of a clash. Requests must carry the `127.0.0.1`/`localhost` host name, and anything that
+  changes data must carry an `X-HXIHelper` header, so other websites open in the browser can't use it.
+- **Browser UI:** pages served by the local server. Each module gets its own section of the UI, with
+  shared navigation, notifications and progress display for background jobs.
+- **Launching:** starting HXIHelper (Start-menu shortcut) starts the server and opens the user's
+  default browser at the app's address. If it is already running, launching it again just opens the
+  browser. A system-tray icon offers Open and Quit.
+- **Module contract:** each module provides its API routes, its UI pages, its database tables, and
+  an optional "update data" job. Modules do not reach into each other's tables directly.
+- **Cross-module links:** modules refer to each other's content by item name, through the other
+  module's lookup API and page URLs. For example, a craftable weapon links to its recipe in Crafting
+  Recipes, and a recipe links back to the item's page in Weapons / Armor. A link whose target
+  module has no data yet is shown as plain text.
+- **Shared wiki client:** a single async HTTP client for horizonffxi.wiki, used by every module. It
+  is the only code that talks to the wiki, and it enforces the rules in §6 "Respecting the wiki":
+  robots.txt, the crawl delay, one request at a time, retries with backoff, a User-Agent that
+  identifies the app, and 404 handling. Requests are queued, and an on-demand request from the user
+  (see §5.2) can jump the queue but never the delay.
+- **Refreshing:** downloads start only when the user clicks **Update**. An unfinished first pass
+  resumes automatically when HXIHelper starts. Automatic scheduled refreshes may be added later.
+- **Change detection:** the wiki publishes sitemaps, rewritten daily, that list every article and
+  category page with its last-edit date (`<lastmod>`). A refresh downloads the sitemaps first (two
+  compressed files), compares each page's date with the date stored when that page was last
+  fetched, and re-fetches only pages that are new or have changed since. HXIHelper records, for
+  every page it fetched: the URL, the sitemap `lastmod`, when it was fetched, and the revision id
+  from the page (`wgCurRevisionId`).
+  - **Limitation:** some pages build their tables from other pages, e.g. a category page listing
+    all items in a slot, or a recipe list. Their `lastmod` changes only when that page itself is
+    edited, not when the items it lists are. These list pages are few, so a refresh always
+    re-fetches them.
+  - The HTTP `Last-Modified` header is **not** used. It reflects when the wiki's cache rendered the
+    page, not when it was edited.
+- **Background jobs:** long tasks such as a wiki refresh run on the server as background jobs. The
+  browser can follow their progress and cancel them. A job keeps running if the page is closed or
+  reloaded. A failed or cancelled refresh leaves the existing data unchanged.
+- **Builds and releases:** the project lives in the public GitHub repository
+  [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
+  installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
+  only when the owner says so.
+- **Versioning:** the app is at version 0.1.0. The version number changes only when the owner
+  approves it; any proposed change of version is asked about first, never made as part of other
+  work.
+- **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
+  while running, and tells the user when a newer version is available, with a link to download it.
+  It never downloads or installs updates by itself.
+- **Packaging:** the installer bundles the Python runtime and dependencies. It adds Start-menu
+  entries and an uninstaller, and the uninstaller leaves the user's data folder alone unless asked
+  to remove it.
+
+## 5. Modules
+
+### 5.0 App-wide features (all modules)
+
+**Private notes**
+- The user can add a private note on **any page** in the app: an item, a recipe, a fish, a craft's
+  recipe list, a module's main page, and so on.
+- A note is plain text, with line breaks kept and web links made clickable. It saves
+  automatically as the user types; there is no Save button.
+- Notes are only stored on this computer, in the user-data database. They are never sent anywhere
+  and never touched by wiki refreshes.
+- Each page shows its note in the same place, e.g. a "My notes" panel, collapsed when empty.
+- A **My Notes** page lists every note, newest first, with a link to the page it belongs to, and
+  can be searched **(proposed, not built)**.
+- Notes are attached to **what a page shows**, not its exact URL. For example, a note on Bronze
+  Sword stays with Bronze Sword whatever search or filter led there. Each page type defines a
+  stable key, such as `item:Bronze Sword`, `recipe:<signature>` or `craft-list:Smithing`.
+- If a refresh removes or renames what a note was attached to, the note is kept. My Notes lists
+  it as "no longer matches a page", and the user can delete it.
+- Export and import of notes and overrides as a single file, for backup or moving to another
+  computer **(proposed, not built)**.
+
+**Out-of-era flag**
+- Every item has an **out-of-era** flag. It controls the label and whether the item is hidden by
+  default. Out-of-era items are hidden unless the user switches on "Show out-of-era items".
+- **Default:** taken from the wiki. The flag is **off** unless the wiki marks the item as out of
+  era or as not yet available (e.g. "Upcoming: Patch 2.4"; see §5.2 Data rules).
+- **User override:** on any item, the user can switch the flag on or off for their own copy of
+  the app. The override:
+  - is stored in the user-data database and survives refreshes, reinstalls and upgrades;
+  - always wins over the wiki's marking;
+  - is shown as such, e.g. "Out of era (set by you)" versus "Out of era (per wiki)";
+  - can be reset to the wiki's value.
+- Overrides apply only to this installation. Friends' copies have their own.
+- Where an out-of-era item appears inside other content, e.g. as a recipe result or ingredient,
+  it is still shown but carries the label, so recipes are never silently incomplete
+  **(proposed; currently such items show in recipes without the label)**.
+
+**Sortable tables**
+- Every table of results can be sorted by any of its columns: the recipe lists, fishing, weapons
+  and armor, and the smaller tables on detail pages (merchants, drops).
+- Clicking a column heading sorts by that column. Clicking the same heading again **reverses the
+  direction** (ascending ⇄ descending). An arrow (▲/▼) on the heading shows the current column and
+  direction.
+- Sorting covers the whole list, not just what's on screen.
+- Numbers sort as numbers, and levels like `6+`, `~64` or `54-55` sort by their first number.
+  Blank or unknown values ("?") go last in both directions.
+- Each list keeps its usual default order (lowest level first, then name) until the user picks
+  another.
+- The chosen sort is part of the page's address, so Back, links and bookmarks keep it.
+- How it works: the big lists are sorted by the server before the 3,000-row display limit, so a
+  sort really covers the whole list (`?sort=level&dir=desc`), and the page says when a list was
+  cut short. Small tables on detail pages are sorted in the browser, and their sort is kept after
+  the `#` in the address (e.g. `#sort-merchants=1.desc`).
+
+### 5.1 Crafting Recipes
+
+Carried over from the HorizonCraftDB prototype; expected to be refined.
+
+**Requirements**
+- Covers Alchemy, Bonecraft, Clothcraft, Cooking, Goldsmithing, Leathercraft, Smithing and
+  Woodworking. Fishing has its own module (§5.3).
+- Browse the recipes for one craft, sorted by skill level, with a level-range filter.
+- Search by the item produced, by an ingredient used, or by either; exact or partial match.
+- Recipe detail shows the crystal, every craft requirement with its level, ingredients with quantities,
+  HQ results, required key items or support (Trituration, Tanning, …), expansion, and links to the wiki.
+- Clicking an ingredient lists the recipes that use it, and there is a link to recipes that make it.
+  The browser's Back button works (each search or recipe view has its own URL).
+- A full refresh is about 24 page requests. At the wiki's crawl delay (§6) that takes roughly
+  4–5 minutes.
+
+**Data source (as observed 2026-12-14)**
+- `Category:<Craft>/All_Recipes` holds one `table.horizon-table` per skill band, each with an
+  `<h3>` heading. `Category:<Craft>/Veteran+` and `/Unknown` can contain extra rows.
+- Synthesis columns: Item / Crystal / Ingredients / HQ / Cap. Columns are matched by header text,
+  not position.
+- The Item cell contains `<dl><dd>` for other craft requirements ("Woodworking (10), Smithing (4)")
+  or a key-item technique. A key-item `<dd>` can also appear in the Crystal cell.
+- **Cap** is the level for that page's craft. A row class ending in `-alt` means that craft is a
+  sub-craft for the recipe.
+- Levels can look like `6+`, `~64`, `54-55`, `(5+?)`, or an "Information Needed" icon (unknown).
+- Quantities are written as `Name x3`. HQ is either `HQ1:/HQ2:/HQ3:` lines or a single item.
+- `action=raw`, Special:CargoTables and the API are disallowed by the wiki's robots.txt. Use
+  rendered pages only.
+
+**Data rules**
+- The same recipe appears on each of its crafts' pages. Rows are merged by signature: result,
+  quantity, crystal, and ingredients with quantities.
+- The main craft is the one with the highest required level. Ties go to the page where the row
+  isn't marked `-alt`.
+
+### 5.2 Weapons / Armor
+
+**Requirements**
+- Covers all weapons and armor, including shields and accessories (neck, ear, ring, back, waist).
+- Viewing an item shows:
+  - **Name**
+  - **Equipment slot**, e.g. Main, Sub, Ranged, Ammo, Head, Body, Hands, Legs, Feet, Neck, Waist,
+    Back, Ear, Ring. Weapons also show their weapon type (Sword, Club, …).
+  - **Level** required to equip it
+  - **Stats**: for weapons, damage and delay as well as other bonuses; for armor, DEF and bonuses
+    such as `DEX +3` or `Evasion +10`
+  - **Jobs and races** that can equip it
+  - **Acquisition**: every known way to obtain it, as listed below
+  - **Horizon changes**: the wiki's notes on how HorizonXI differs from retail for this item, if any
+  - **Desynthesis**: if the item can be desynthesized, what it breaks down into, with the crystal,
+    the craft and skill level required, and the results including HQ results
+- Acquisition types:
+  - **Craftable:** links to the recipe in Crafting Recipes (§5.1). If there are several recipes,
+    all of them are listed.
+  - **Purchasable from an NPC:** price in gil, NPC name, and location (zone and map grid). A price
+    can be a range, because the wiki shows how prices vary with fame, e.g. "240 - 278 gil". Any
+    merchant notes are shown too, such as guild opening hours.
+  - **Mob drop:** mob name, mob level, and zone. NMs are marked.
+  - **Mission reward / Quest reward:** the mission or quest name, linked to its wiki page.
+  - **Other:** any other source the wiki lists (e.g. battlefield rewards, chests, notes) is kept
+    and shown as text, so nothing is silently dropped.
+- Browse and search:
+  - Find an item by name.
+  - Browse by slot or weapon type, filtered by level range and job.
+- An item with no known acquisition is still listed, marked "unknown source".
+- Items listed as red links (the wiki has no page for them yet) are listed from the list tables
+  only; their pages are never requested.
+- **Out-of-era items** are labelled and **hidden by default**, with a toggle to show them. Each
+  item's flag starts from the wiki and can be overridden by the user (see §5.0).
+- Until an item's own page has been downloaded (see Data rules), its view shows the basic details
+  from the slot/type list and says that acquisition and desynthesis details are still to come.
+  Opening such an item asks for its page next, ahead of the background download.
+
+**Data source (as observed 2026-12-15)**
+- **Item lists:** `Category:Weapons` (2,099 pages) and `Category:Armor` (4,011 pages). The
+  category listings are paginated 200 at a time, and robots.txt disallows the paging parameters
+  (`?from=`, `?pagefrom=`). Instead, use the **tables at the top of each slot/type category page**,
+  which list every item in that category on one page:
+  - Weapon type pages (`Category:Swords`, `Category:Daggers`, …; 15 types): a table with columns
+    Name / Level / Damage / Delay / DPS / Description / Jobs, e.g. 248 rows on `Category:Swords`.
+    These pages also hold other tables (weapon skill caps, weapon skills); pick the table by its
+    headers.
+  - Armor slot pages (`Category:Head`, `Category:Body`, `Category:Rings`, …; 11 slots):
+    `table.gear-table` with columns Name / Level / Slot / Jobs / Stats / Horizon Changes, e.g.
+    500 rows on `Category:Head`.
+  - `Category:Shields`: a table with columns Name / Level / Stats / Shield Type / Jobs /
+    Horizon Changes (147 rows). The page also has a small reference table of shield sizes and block
+    rates, which is ignored.
+  - `Category:Throwing`: the weapon-style table, but **split into two tables** on the same page
+    (34 + 35 rows).
+  - **Rule:** recognise list tables by their column headers, not by CSS class or position, and read
+    **every** matching table on a page.
+  - About 26 list pages give the full item list with basic stats.
+- **Item pages:** one per item, e.g. `/Bronze_Sword`, with these sections:
+  - **Statistics:** the in-game description box. It holds the name, the slot or weapon type in
+    brackets/parentheses (`[Neck]`, `(Sword)`), races, stats, `DMG:`/`Delay:` for weapons,
+    `Lv. N`, and the job list. Weapons may also have extra lines (Damage Per Second, TP Per Hit).
+  - **How to Obtain:** sub-sections, each its own type:
+    - `Merchants`: `table.npc-table` with a price line and columns Name / Location / Type.
+    - `Dropped From`: `table.droppedby` with columns Name / Level / Zone; NMs have "(NM)" after the name.
+    - `Quest`, `Mission`: a list of names.
+    - Free-text notes, e.g. "The Exclusive version… is a possible reward from BCNM30…".
+  - **Synthesis Recipes:** present when the item is craftable; the recipes themselves are taken
+    from Crafting Recipes rather than parsed again here.
+  - **Desynthesis Recipes:** present when the item can be desynthesized.
+  - Also present: Horizon Changes, Used in Recipes, and a line of the form
+    "Auction House Category: Armor > Head".
+
+**Data rules**
+- The wiki's out-of-era default comes from the item page: a category beginning with "Upcoming"
+  (e.g. "Upcoming: Patch 2.4") or "Out of Era", or the "Coming in Patch …" banner at the top of
+  the page. Today `Category:Out_of_Era` holds only one page, while upcoming items such as the
+  Mythic weapons are marked "Upcoming". The list tables don't carry this flag, so an item is shown
+  until its page has been fetched; the download order means most such high-level items are checked
+  late, so the label may appear only after the first pass reaches them.
+- Weapons and armor are matched to recipes by result name, case-insensitive.
+- The download has two stages:
+  1. **Lists** (~26 pages, about 5 minutes): every item with name, slot or type, level, jobs and
+     stats. The module is usable as soon as this finishes.
+  2. **Item pages** (~6,100 pages, one request each): acquisition, desynthesis, races, full stats.
+     Fetched in order of item level, lowest first; any item the user opens jumps to the front.
+     At one request every 10 seconds, this first pass takes **about 17 hours**. It runs as a
+     background job whenever HXIHelper is running. It is resumable, so closing the app and
+     reopening it later continues where it left off, and each item becomes complete as soon as its
+     page arrives.
+- Later refreshes re-fetch the list pages and only the item pages whose sitemap date is newer
+  than the copy already stored (§4 Change detection). Typically that is a small fraction of the
+  first pass.
+
+### 5.3 Fishing
+
+Moved out of Crafting Recipes into its own tab, because fishing works differently from synthesis.
+
+**Requirements**
+- A **Fishing** tab in the main navigation, alongside Crafting Recipes and Weapons / Armor.
+- Lists every fish (and other catch) with its skill level, sorted by level by default, with a
+  level-range filter.
+- Search by fish name or by bait, e.g. "what can I catch with a Little Worm?".
+- Also search by location and by rod.
+- A fish's page shows its name, skill level, every location, every bait and every rod that works,
+  plus a link to the fish on the wiki.
+  - Rods that may break on that fish are marked, as the wiki marks them with "!!!".
+  - Links to the Crafting Recipes that use the fish as an ingredient, e.g. in Cooking.
+- Notes (§5.0) work on every Fishing page, keyed `fish:<name>` and `fish-list:...`.
+  - Notes already written on fish pages while fish were Crafting recipes move to the new fish
+    pages automatically the first time the updated app starts. If the new page already has a note,
+    the old text is added below it, so nothing is lost. The fish data itself also moves across, so
+    the tab isn't empty before the next Update.
+- Crafting Recipes no longer lists fish, and its "ingredient used" search no longer finds bait.
+
+**Data source**
+- `Category:Fishing/All_Fish`: one table per skill band, with columns Name (Level) / Level /
+  Location / Bait / Rods. Locations, bait and rods are bulleted lists. A rod that may break carries
+  a red "!!!" marker.
+- One page request, made during every Update, like the other list pages.
+
+## 6. Non-functional requirements
+
+- **Respecting the wiki:** downloading is deliberately slow, so HXIHelper never causes problems
+  for horizonffxi.wiki.
+  - Read the wiki's `robots.txt` before each refresh and obey it: no disallowed paths, and wait at
+    least the stated `Crawl-delay` between requests. Today that is 10 seconds.
+  - One request at a time, never in parallel. Queue order: what the user is looking at, then list
+    pages during an Update, then the background item-page download.
+  - On 429 or 5xx responses, back off (doubling the wait each time) and pause the job after
+    repeated failures rather than retrying forever.
+  - Only rendered article and category pages, plus the sitemaps. No API, `action=`, `Special:`, or
+    paging URLs, all of which robots.txt disallows.
+  - Use a User-Agent that names HXIHelper.
+  - Each friend's install downloads separately, so these limits matter more, not less, once the
+    app is shared.
+- Searches return in well under a second on a full database.
+- The local server uses little memory and CPU while idle, since it may stay running alongside the game.
+- Automated tests for parsers, using saved HTML fixtures, so wiki layout changes are caught early.
+
+## 7. Decisions log
+
+| Date | Decision | Reason |
+|---|---|---|
+| 2026-12-14 | Scrape the rendered All_Recipes pages rather than individual item pages | ~25 requests instead of thousands; the wiki blocks the raw/API endpoints for bots |
+| 2026-12-15 | HorizonCraftDB prototype retired; work continues as HXIHelper, a general multi-module app | Broader goal than a recipe browser |
+| 2026-12-15 | Delivered as an installer; UI is a browser talking to a local web server (replaces PyQt6) | User requirement |
+| 2026-12-15 | Audience: mainly the author, possibly shared with a few friends; not distributed publicly | Sets the bar for installer and first-run polish |
+| 2026-12-15 | Modules are added one at a time; Crafting Recipes confirmed, Weapons / Armor added next | User direction |
+| 2026-12-15 | Weapons / Armor shows jobs and races, has name search and slot/type browsing, and links to Crafting Recipes | Confirmed by user |
+| 2026-12-15 | Weapons / Armor includes desynthesis results | User request |
+| 2026-12-15 | Download slowly: obey robots.txt, including its 10-second crawl delay, one request at a time. Replaces the prototype's 3 concurrent requests | User priority: never cause issues for the wiki |
+| 2026-12-15 | Re-fetch a page only if its sitemap `lastmod` is newer than the stored copy; always re-fetch list pages | Minimises requests. The sitemaps are rewritten daily and cover every page; the `Last-Modified` header reflects cache time, not edits |
+| 2026-12-15 | Item lists come from the tables on slot/type category pages, not category paging | Category paging is disallowed by robots.txt |
+| 2026-12-15 | Not-yet-available (out-of-era / upcoming) items are labelled and hidden by default, with a toggle | User choice |
+| 2026-12-15 | Out-of-era flag defaults from the wiki (off unless marked) and the user can override it per item | User request: user decides what counts as out of era |
+| 2026-12-15 | Private notes on any page, stored locally and keyed to the page's content | User request |
+| 2026-12-15 | Separate databases for wiki reference data and user data | Refreshes can rebuild wiki data without risking notes or overrides |
+| 2026-12-15 | Repository: public GitHub repo `cgsteib/HXIHelper`; push only on the owner's go-ahead | Public so friends can download releases and get update notices |
+| 2026-12-15 | Local use only: the server listens on 127.0.0.1 and is never exposed to the network | User choice |
+| 2026-12-15 | Python + asyncio, aiohttp (server and client), SQLite, server-rendered pages with light JavaScript | Simple, one async stack, easy to change |
+| 2026-12-15 | Code on GitHub; GitHub Actions builds the installer; the app checks GitHub Releases for new versions and notifies, never auto-installs | User has a GitHub account; easy updates for friends |
+| 2026-12-15 | Item pages fetched lowest level first, opened items jump the queue; refresh only on demand; show Horizon Changes | Confirmed defaults |
+| 2026-12-15 | Per-user install without admin rights; data in `%LOCALAPPDATA%\HXIHelper`; tray icon with Open/Quit; uninstaller keeps data unless asked | Confirmed defaults |
+| 2026-12-16 | v0.1.0 built: PyInstaller one-folder build packed by Inno Setup (per-user, `%LOCALAPPDATA%\Programs\HXIHelper`); default port 8642 | Implementation choices |
+| 2026-12-16 | Jobs from later expansions that the wiki hides on HorizonXI pages (e.g. RUN, in `soa` spans) are left out of job lists | Matches what the wiki shows |
+| 2026-12-16 | Every table sortable by any column, clicking again reverses the direction | User feedback |
+| 2026-12-16 | Fishing moves out of Crafting Recipes into its own module and tab | User feedback |
+| 2026-12-16 | Confirmed extras: sort kept in the page address; fish search by location and rod; rods that may break marked; fish pages link to recipes that use the fish | Confirmed by user |
+| 2026-12-16 | Sorting, the Fishing module and the confirmed extras built; still version 0.1.0 | User direction |
+| 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+
+## 8. Open questions
+
+- Later: will HXIHelper need per-player data (characters, jobs, inventory) as well as wiki
+  reference data?
+- Later: automatic scheduled refreshes.
+- **Before any change that needs data HXIHelper doesn't currently extract from item pages:**
+  only parsed results are stored, not the pages themselves, so such a change would mean
+  downloading all ~6,100 item pages again (~17 hours). When that comes up, first raise the
+  option of keeping a compressed copy of each downloaded page (roughly 30–50 MB). Future changes
+  could then re-read the saved pages locally instead of downloading again. Deferred by the owner
+  on 2026-12-16.

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="crumbs"><a href="/equipment">Weapons / Armor</a> › <a href="/equipment?cat={{ row.category|urlq }}">{{ row.category|replace('_', ' ') }}</a></p>
+<h1>{{ row.name }}</h1>
+<p class="subtitle">
+  <span class="badge">{{ row.type_label }}</span>
+  {% if row.kind == 'weapon' and row.slot not in ('Ranged', 'Ammo') %}<span class="badge">{{ row.slot }}</span>{% endif %}
+  {% if row.level is not none %}<span class="badge">Lv. {{ row.level }}</span>{% endif %}
+  {% if row.out_of_era %}<span class="badge ooe">Out of era ({{ 'set by you' if row.override is not none else 'per wiki' }})</span>{% endif %}
+</p>
+
+<div class="era-control" data-key="{{ row.key }}">
+  <span class="muted">Out of era for me:</span>
+  <button type="button" class="seg {% if row.override == true %}on{% endif %}" data-value="on">Yes</button>
+  <button type="button" class="seg {% if row.override == false %}on{% endif %}" data-value="off">No</button>
+  <button type="button" class="seg {% if row.override is none %}on{% endif %}" data-value="reset"
+          title="Follow the wiki">Use wiki's value ({{ 'yes' if row.wiki_out_of_era else 'no' }}{% if d and d.era_reason %}: {{ d.era_reason }}{% endif %})</button>
+</div>
+
+{% if waiting %}
+<div class="card waiting" data-poll-key="{{ row.key }}">
+  <p><strong>Details are on their way.</strong> This item's page hasn't been downloaded yet, so it has been moved to
+    the front of the queue. It should arrive within about {{ queue_delay }}–{{ queue_delay * 2 }} seconds; this page
+    will refresh itself. Below are the basics from the item list.</p>
+</div>
+{% endif %}
+
+<div class="cols">
+  <section class="card">
+    <h2>Statistics</h2>
+    {% if d and (d.stats or d.jobs) %}
+      <p class="statbox">{% for s in d.stats %}{{ s }}<br>{% endfor %}</p>
+      <table class="kv">
+        <tr><th>Level</th><td>{{ d.level if d.level is not none else (row.level if row.level is not none else '—') }}</td></tr>
+        <tr><th>Jobs</th><td>{{ d.jobs or row.jobs }}</td></tr>
+        <tr><th>Races</th><td>{{ d.races or '—' }}</td></tr>
+        {% if row.kind == 'weapon' %}<tr><th>Slot</th><td>{{ row.slot }}</td></tr>{% endif %}
+      </table>
+      {% if d.extra %}<p class="muted small">{% for e in d.extra %}{{ e }}<br>{% endfor %}</p>{% endif %}
+    {% else %}
+      {% if row.kind == 'weapon' %}<p>DMG {{ row.damage if row.damage is not none else '?' }} · Delay {{ row.delay if row.delay is not none else '?' }}{% if row.dps %} · DPS {{ row.dps }}{% endif %}</p>{% endif %}
+      {% if row.stats %}<p class="statbox">{{ row.stats|nl2br }}</p>{% endif %}
+      <table class="kv">
+        <tr><th>Level</th><td>{{ row.level if row.level is not none else '—' }}</td></tr>
+        <tr><th>Jobs</th><td>{{ row.jobs or '—' }}</td></tr>
+        <tr><th>Races</th><td class="muted">{{ 'with the item details' if waiting else '—' }}</td></tr>
+      </table>
+      {% if d and d.extra %}<p class="muted small">{% for e in d.extra %}{{ e }}<br>{% endfor %}</p>{% endif %}
+    {% endif %}
+    {% set hz = (d.horizon_changes if d else '') or row.horizon %}
+    {% if hz %}<h2>Horizon changes</h2><p>{{ hz|nl2br }}</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2>How to obtain</h2>
+    {% if d and d.trade_note %}<p class="muted small">{{ d.trade_note|nl2br }}</p>{% endif %}
+
+    {% if recipes %}
+    <h3>Craftable</h3>
+    <ul>{% for rc in recipes %}<li><a href="{{ recipe_url(rc.key) }}">{{ rc.crafts }}</a>{% if rc.result_qty > 1 %} (makes {{ rc.result_qty }}){% endif %} · <span class="crystal crystal-{{ (rc.crystal or '')|lower }}">{{ rc.crystal }}</span> · {{ rc.ingredients }}</li>{% endfor %}</ul>
+    {% elif d and d.craftable_on_wiki %}
+    <h3>Craftable</h3>
+    <p class="muted">The wiki lists a recipe; update Crafting Recipes to see it here.</p>
+    {% endif %}
+
+    {% if d %}
+      {% set merchants = d.acquisition|selectattr('type', 'equalto', 'merchant')|list %}
+      {% set drops = d.acquisition|selectattr('type', 'equalto', 'drop')|list %}
+      {% set quests = d.acquisition|selectattr('type', 'equalto', 'quest')|list %}
+      {% set missions = d.acquisition|selectattr('type', 'equalto', 'mission')|list %}
+      {% set others = d.acquisition|selectattr('type', 'in', ['other', 'note'])|list %}
+      {% if merchants %}
+      <h3>Sold by NPCs</h3>
+      <table class="data compact client-sort" id="merchants">
+        <thead><tr><th>Price</th><th>NPC</th><th>Location</th><th>Notes</th></tr></thead>
+        <tbody>{% for m in merchants %}<tr><td class="nowrap">{{ m.price }}</td><td>{{ m.npc }}</td><td>{{ m.zone }}{% if m.grid %} <span class="nowrap">({{ m.grid }})</span>{% endif %}</td><td class="small">{{ m.merchant_type }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% endif %}
+      {% if drops %}
+      <h3>Dropped by</h3>
+      <table class="data compact client-sort" id="drops">
+        <thead><tr><th>Mob</th><th>Level</th><th>Zone</th></tr></thead>
+        <tbody>{% for m in drops %}<tr><td>{{ m.mob }}{% if m.nm %} <span class="badge nm">NM</span>{% endif %}</td><td>{{ m.level }}</td><td>{{ m.zone }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% endif %}
+      {% if missions %}<h3>Mission reward</h3><ul>{% for q in missions %}<li>{% if q.title %}<a href="https://horizonffxi.wiki/{{ q.title|urlq }}" target="_blank" rel="noopener">{{ q.name }} ↗</a>{% else %}{{ q.name }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+      {% if quests %}<h3>Quest reward</h3><ul>{% for q in quests %}<li>{% if q.title %}<a href="https://horizonffxi.wiki/{{ q.title|urlq }}" target="_blank" rel="noopener">{{ q.name }} ↗</a>{% else %}{{ q.name }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+      {% if others %}
+      <h3>Other</h3>
+      {% for o in others %}<p><strong>{{ o.heading }}:</strong> {{ o.text|nl2br }}</p>{% endfor %}
+      {% endif %}
+    {% endif %}
+    {% if not has_source %}
+      <p class="muted">{{ 'Waiting for the item details…' if waiting else 'Unknown source: the wiki lists no way to obtain this item.' }}</p>
+    {% endif %}
+
+    {% if d and d.desynthesis %}
+    <h2>Desynthesis</h2>
+    {% for ds in d.desynthesis %}
+    <div class="desynth">
+      <p><strong>{{ ds.craft }}</strong> ({{ ds.level_text or '?' }}) · <span class="crystal crystal-{{ (ds.crystal or '')|lower }}">{{ ds.crystal or '?' }}</span></p>
+      <ul>
+        {% if ds['yield'] %}<li>Yield: {% if desynth_links.get(ds['yield'].name) %}<a href="{{ desynth_links[ds['yield'].name] }}">{{ ds['yield'].name }}</a>{% else %}{{ ds['yield'].name }}{% endif %} x{{ ds['yield'].qty }}</li>{% endif %}
+        {% for h in ds.hq %}<li>{{ h.tier }}: {% if desynth_links.get(h.name) %}<a href="{{ desynth_links[h.name] }}">{{ h.name }}</a>{% else %}{{ h.name }}{% endif %} x{{ h.qty }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+    {% endif %}
+  </section>
+</div>
+
+<p class="links">
+  <a href="/crafting?q={{ row.name|urlq }}&mode=ingredient&exact=1">Recipes that use {{ row.name }}</a>
+  {% if wiki_url %} · <a href="{{ wiki_url }}" target="_blank" rel="noopener">Item on the wiki ↗</a>{% endif %}
+  {% if d and d._fetched_at %} · <span class="muted">details downloaded {{ d._fetched_at[:10] }}</span>{% endif %}
+</p>
+{% endblock %}

@@ -1,0 +1,11 @@
+[project]
+name = "hxihelper"
+dynamic = ["version"]
+description = "A local companion app for HorizonXI players: crafting recipes, weapons and armor."
+requires-python = ">=3.10"
+
+[tool.setuptools.dynamic]
+version = { attr = "hxihelper.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

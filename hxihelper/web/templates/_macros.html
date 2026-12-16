@@ -1,0 +1,8 @@
+{# A sortable column heading for server-sorted lists (spec §5.0). #}
+{% macro th(label, key, sort, link, cls='') -%}
+{%- set active = sort.key == key -%}
+<th class="sortable {{ cls }}{% if active %} sorted{% endif %}"
+    aria-sort="{{ ('descending' if sort.desc else 'ascending') if active else 'none' }}">
+  <a href="{{ sort_link(link, sort, key) }}" title="Sort by {{ label|lower }}{% if active %} (click again to reverse){% endif %}">{{ label }}<span class="arrow">{% if active %}{{ ' ▼' if sort.desc else ' ▲' }}{% endif %}</span></a>
+</th>
+{%- endmacro %}

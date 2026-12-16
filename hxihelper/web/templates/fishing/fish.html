@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="crumbs"><a href="/fishing">Fishing</a></p>
+<h1>{{ f.name }}</h1>
+<p class="subtitle">
+  <span class="badge">Fishing skill {{ f.level_text or (f.level if f.level is not none else '?') }}</span>
+  {% if f.band %}<span class="badge">{{ f.band }}</span>{% endif %}
+</p>
+{% if f.needs_verification %}<p class="warn">⚠ The wiki flags part of this entry as needing verification.</p>{% endif %}
+
+<div class="cols">
+  <section class="card">
+    <h2>Where to catch it</h2>
+    {% if f.locations %}
+    <ul>{% for l in f.locations %}<li><a href="{{ search('location', l) }}" title="Everything you can catch in {{ l }}">{{ l }}</a></li>{% endfor %}</ul>
+    {% else %}<p class="muted">The wiki lists no locations.</p>{% endif %}
+
+    <h2>Rods</h2>
+    {% if f.rods %}
+    <ul>{% for r in f.rods %}<li><a href="{{ search('rod', r.name) }}" title="Everything caught with a {{ r.name }}">{{ r.name }}</a>{% if r.may_break %} <span class="badge nm" title="The wiki says this rod may break on this catch">may break</span>{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">The wiki lists no rods.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Bait</h2>
+    {% if f.bait %}
+    <ul>{% for b in f.bait %}<li><a href="{{ search('bait', b) }}" title="Everything you can catch with {{ b }}">{{ b }}</a></li>{% endfor %}</ul>
+    {% else %}<p class="muted">The wiki lists no bait.</p>{% endif %}
+
+    <h2>Used in recipes</h2>
+    {% if recipes %}
+    <ul>{% for rc in recipes %}<li><a href="{{ recipe_url(rc.key) }}">{{ rc.result }}{% if rc.result_qty > 1 %} x{{ rc.result_qty }}{% endif %}</a> <span class="muted small">{{ rc.crafts }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted">No crafting recipe uses {{ f.name }}.</p>{% endif %}
+  </section>
+</div>
+
+<p class="links">
+  <a href="{{ search('bait', f.name) }}">Fish caught using {{ f.name }} as bait</a>
+  {% if wiki_url %} · <a href="{{ wiki_url }}" target="_blank" rel="noopener">{{ f.name }} on the wiki ↗</a>{% endif %}
+</p>
+{% endblock %}

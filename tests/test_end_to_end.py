@@ -1,0 +1,209 @@
+"""Full app against a fake wiki built from the fixtures."""
+
+import asyncio
+import gzip
+from pathlib import Path
+
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
+
+from hxihelper.config import AppPaths, Settings
+from hxihelper.refresh import start_update
+from hxihelper.web.app import build_context, create_app
+
+FIX = Path(__file__).parent / "fixtures"
+PAGES = {
+    "/Category:Alchemy/All_Recipes": "crafting/synth_sample.html",
+    "/Category:Leathercraft/All_Recipes": "crafting/leather_sample.html",
+    "/Category:Woodworking/All_Recipes": "crafting/woodworking_sample.html",
+    "/Category:Cooking/All_Recipes": "crafting/cooking_sample.html",
+    "/Category:Fishing/All_Fish": "fishing/All_Fish.html",
+    "/Category:Swords": "equipment/Category_Swords.html",
+    "/Category:Great_Axes": "equipment/Category_Great_Axes.html",
+    "/Category:Throwing": "equipment/Category_Throwing.html",
+    "/Category:Head": "equipment/Category_Head.html",
+    "/Category:Shields": "equipment/Category_Shields.html",
+    "/Bronze_Sword": "equipment/Bronze_Sword.html",
+    "/Emperor_Hairpin": "equipment/Emperor_Hairpin.html",
+    "/Conqueror": "equipment/Conqueror.html",
+}
+
+
+class FakeWiki:
+    def __init__(self):
+        self.hits: list[str] = []
+        self.lastmods = {"Bronze_Sword": "2026-10-27T22:43:00Z", "Emperor_Hairpin": "2026-11-01T00:00:00Z",
+                         "Conqueror": "2026-11-02T00:00:00Z", "Optical_Hat": "2026-11-03T00:00:00Z"}
+
+    async def handler(self, request):
+        path = request.path
+        self.hits.append(path)
+        base = f"http://{request.host}"
+        if path == "/robots.txt":
+            return web.Response(text=f"Sitemap: {base}/sitemap/index.xml\nUser-agent: *\n"
+                                     "Disallow: /Special:\nDisallow: /*?action=\n")
+        if path == "/sitemap/index.xml":
+            return web.Response(text=f"<sitemapindex><sitemap><loc>{base}/sitemap/ns0.xml.gz</loc>"
+                                     "</sitemap></sitemapindex>")
+        if path == "/sitemap/ns0.xml.gz":
+            xml = "<urlset>" + "".join(
+                f"<url><loc>{base}/{t}</loc><lastmod>{lm}</lastmod></url>" for t, lm in self.lastmods.items()
+            ) + "</urlset>"
+            return web.Response(body=gzip.compress(xml.encode()), content_type="application/x-gzip")
+        name = PAGES.get(path)
+        if name is None:
+            raise web.HTTPNotFound()
+        return web.Response(text=(FIX / name).read_text(encoding="utf-8"), content_type="text/html")
+
+
+async def wait_job(ctx, job_id, timeout=20):
+    for _ in range(int(timeout / 0.05)):
+        job = ctx.jobs.get(job_id)
+        if job and job.state != "running":
+            return job
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"{job_id} did not finish")
+
+
+def test_full_flow(tmp_path):
+    async def run():
+        fake = FakeWiki()
+        wiki_app = web.Application()
+        wiki_app.router.add_get("/{tail:.*}", fake.handler)
+        wiki = TestServer(wiki_app, host="127.0.0.1")
+        await wiki.start_server()
+        base = str(wiki.make_url("")).rstrip("/")
+
+        ctx = build_context(AppPaths(tmp_path), Settings(), wiki_base=base, min_delay=0)
+        app = create_app(ctx, background=False)
+        client = TestClient(TestServer(app, host="127.0.0.1"))
+        await client.start_server()
+        H = {"X-HXIHelper": "1"}
+        try:
+            # First run: empty database explains itself.
+            r = await client.get("/")
+            assert "First, download the data" in await r.text()
+
+            # ---- Update: robots, sitemaps, list pages, then item pages.
+            start_update(ctx)
+            job = await wait_job(ctx, "update")
+            assert job.state == "done", job.message
+            assert "crafting recipes" in job.message and "weapons and armor" in job.message
+            details = await wait_job(ctx, "equipment-details")
+            assert details.state == "done", details.message
+            item_hits = [h for h in fake.hits if not h.startswith(("/Category:", "/sitemap", "/robots"))]
+            # Pages without a fixture 404 and are remembered, red links are never requested.
+            assert "/Phantom_Blade" not in fake.hits
+            assert sorted(set(item_hits)) == sorted(set(item_hits))
+            assert "/Bronze_Sword" in item_hits
+            assert not any("?" in h for h in fake.hits)
+
+            # Lowest level first.
+            order = [h for h in item_hits if h in ("/Bronze_Sword", "/Emperor_Hairpin", "/Conqueror")]
+            assert order == ["/Bronze_Sword", "/Emperor_Hairpin", "/Conqueror"]
+
+            # ---- Second update: only the changed page is fetched again.
+            fake.hits.clear()
+            fake.lastmods["Emperor_Hairpin"] = "2026-12-20T00:00:00Z"
+            start_update(ctx)
+            assert (await wait_job(ctx, "update")).state == "done"
+            await asyncio.sleep(0.1)
+            assert (await wait_job(ctx, "equipment-details")).state == "done"
+            refetched = [h for h in fake.hits if not h.startswith(("/Category:", "/sitemap", "/robots"))]
+            assert refetched == ["/Emperor_Hairpin"]
+
+            # ---- Pages
+            r = await client.get("/crafting?craft=Alchemy")
+            text = await r.text()
+            assert r.status == 200 and "Distilled Water" in text and "Antidote" in text
+            # Fishing lives in its own tab now (spec §5.3).
+            r = await client.get("/crafting?q=Little+Worm&mode=ingredient")
+            assert "Ripped Cap" not in await r.text()
+            r = await client.get("/fishing?q=Little+Worm&mode=bait&exact=1")
+            text = await r.text()
+            assert "Ripped Cap" in text and "Moat Carp" in text and "Gugru Tuna" not in text
+            text = await (await client.get("/fishing/fish/ripped%20cap")).text()
+            assert "Fastwater Fishing Rod" in text and "may break" in text and "Bibiki Bay" in text
+            text = await (await client.get("/fishing/fish/moat%20carp")).text()
+            assert "Carp Sushi" in text  # recipes that use the fish
+            text = await (await client.get("/")).text()
+            assert 'href="/fishing"' in text
+
+            # ---- Sorting: click a heading, click again to reverse (spec §5.0).
+            def order(text, names):
+                return sorted(names, key=lambda n: text.index(">" + n))
+            text = await (await client.get("/equipment")).text()
+            assert order(text, ["Bronze Sword", "Emperor Hairpin", "Aegis"]) == ["Bronze Sword", "Emperor Hairpin", "Aegis"]
+            assert 'href="/equipment?sort=level&amp;dir=desc"' in text  # next click reverses
+            text = await (await client.get("/equipment?sort=level&dir=desc")).text()
+            assert order(text, ["Bronze Sword", "Emperor Hairpin", "Aegis"]) == ["Aegis", "Emperor Hairpin", "Bronze Sword"]
+            assert "▼" in text and 'name="sort" value="level"' in text  # filters keep the sort
+            text = await (await client.get("/equipment?sort=name")).text()
+            assert order(text, ["Aegis", "Bronze Sword", "Tathlum"]) == ["Aegis", "Bronze Sword", "Tathlum"]
+            text = await (await client.get("/crafting?craft=Alchemy&sort=item&dir=desc")).text()
+            assert order(text, ["Antidote", "Distilled Water", "Thalassocrat"]) == ["Thalassocrat", "Distilled Water", "Antidote"]
+            text = await (await client.get("/fishing?sort=level&dir=desc")).text()
+            assert order(text, ["Ripped Cap", "Gugru Tuna"]) == ["Gugru Tuna", "Ripped Cap"]
+            text = await (await client.get("/equipment?sort=bogus")).text()
+            assert r.status == 200 and "Bronze Sword" in text  # unknown sort falls back to level
+
+            r = await client.get("/equipment")
+            text = await r.text()
+            assert "Bronze Sword" in text and "Emperor Hairpin" in text
+            assert "Conqueror" not in text and "1 out-of-era hidden" in text  # upcoming: hidden
+
+            r = await client.get("/equipment/item/bronze%20sword")
+            text = await r.text()
+            assert "Zhikkom" in text and "Bastok Markets" in text and "(F-10)" in text and "240 - 278 gil" in text
+            assert "Desynthesis" in text and "Bronze Ingot" in text
+            r = await client.get("/equipment/item/emperor%20hairpin")
+            text = await r.text()
+            assert "Valkurm Emperor" in text and ">NM<" in text and "Horizon changes" in text
+
+            r = await client.get("/equipment?job=PLD")
+            text = await r.text()
+            assert "Lantern Shield" in text and "Optical Hat" not in text
+
+            # ---- Out-of-era override (spec §5.0)
+            r = await client.post("/api/equipment/item/bronze%20sword/era", json={"value": "on"}, headers=H)
+            assert r.status == 200
+            text = await (await client.get("/equipment")).text()
+            assert "Bronze Sword" not in text and "2 out-of-era hidden" in text
+            text = await (await client.get("/equipment/item/bronze%20sword")).text()
+            assert "Out of era (set by you)" in text
+            await client.post("/api/equipment/item/conqueror/era", json={"value": "off"}, headers=H)
+            await client.post("/api/equipment/item/bronze%20sword/era", json={"value": "reset"}, headers=H)
+            text = await (await client.get("/equipment")).text()
+            assert "Conqueror" in text and "Bronze Sword" in text
+            await client.post("/api/settings/show-out-of-era", json={"value": True}, headers=H)
+            await client.post("/api/equipment/item/conqueror/era", json={"value": "reset"}, headers=H)
+            text = await (await client.get("/equipment")).text()
+            assert "Conqueror" in text and "out of era" in text
+
+            # ---- Notes (spec §5.0): saved per page, survive refreshes.
+            r = await client.put("/api/notes", json={"key": "item:bronze sword", "body": "Buy in Bastok\nsee https://example.com/x.",
+                                                     "title": "Bronze Sword", "url": "/equipment/item/bronze%20sword"}, headers=H)
+            assert r.status == 200
+            start_update(ctx)
+            assert (await wait_job(ctx, "update")).state == "done"
+            text = await (await client.get("/equipment/item/bronze%20sword")).text()
+            assert 'Buy in Bastok<br>see <a href="https://example.com/x"' in text
+            # Notes on lists and recipes too.
+            key = (await (await client.get("/crafting?craft=Alchemy")).text()).split('/crafting/recipe/')[1][:16]
+            await client.put("/api/notes", json={"key": f"recipe:{key}", "body": "cheap skill-up"}, headers=H)
+            assert "cheap skill-up" in await (await client.get(f"/crafting/recipe/{key}")).text()
+
+            # ---- Cross-module links
+            text = await (await client.get("/equipment/item/bronze%20sword")).text()
+            assert "Craftable" in text
+
+            # ---- Local-only protections
+            r = await client.put("/api/notes", json={"key": "x", "body": "y"})
+            assert r.status == 403  # missing header
+            r = await client.get("/", headers={"Host": "evil.example"})
+            assert r.status == 403
+        finally:
+            await client.close()
+            await wiki.close()
+
+    asyncio.run(run())

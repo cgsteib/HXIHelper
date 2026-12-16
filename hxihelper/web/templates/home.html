@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Welcome to HXIHelper</h1>
+<p class="lead">Your offline companion for HorizonXI: crafting recipes, fishing, weapons and armor, all searchable on this computer.</p>
+
+{% if empty %}
+<section class="card first-run">
+  <h2>First, download the data</h2>
+  <p>The database is empty. HXIHelper downloads everything from
+    <a href="https://horizonffxi.wiki" target="_blank" rel="noopener">horizonffxi.wiki</a>
+    <strong>slowly on purpose</strong>: one page every {{ delay }} seconds, as the wiki asks,
+    so it never causes problems for the wiki.</p>
+  <ol>
+    <li><strong>Recipes and item lists</strong> take about 10 minutes. After that you can browse everything.</li>
+    <li><strong>Item details</strong> (where to get each item, desynthesis…) take about 17 hours the first time.
+      They download in the background while HXIHelper is running, and carry on where they left off
+      next time you start it. Opening an item moves it to the front of the queue.</li>
+  </ol>
+  <p><button type="button" class="btn primary" data-action="update">Download data now</button></p>
+</section>
+{% endif %}
+
+<section class="grid">
+  <a class="card tile" href="/crafting">
+    <h2>Crafting Recipes</h2>
+    <p class="big">{{ "{:,}".format(statuses.crafting.recipes) }}</p>
+    <p class="muted">synthesis recipes across 8 crafts</p>
+  </a>
+  <a class="card tile" href="/fishing">
+    <h2>Fishing</h2>
+    <p class="big">{{ "{:,}".format(statuses.fishing.fish) }}</p>
+    <p class="muted">fish and other catches, with bait, rods and places</p>
+  </a>
+  <a class="card tile" href="/equipment">
+    <h2>Weapons / Armor</h2>
+    <p class="big">{{ "{:,}".format(statuses.equipment["items"]) }}</p>
+    <p class="muted">
+      items · details for {{ "{:,}".format(statuses.equipment.detailed) }} of {{ "{:,}".format(statuses.equipment.pages) }}
+      {% if statuses.equipment.pending %}<br>{{ "{:,}".format(statuses.equipment.pending) }} pages waiting to download{% endif %}
+    </p>
+  </a>
+</section>
+
+<section class="card">
+  <h2>Keeping up to date</h2>
+  <p>Click <strong>⟳ Update</strong> at the top whenever you want the latest from the wiki. HXIHelper checks
+    which pages changed since last time and downloads only those, plus the recipe and item lists.</p>
+  <p class="muted">Last update: {{ last_update.replace("T", " ").replace("+00:00", " UTC") if last_update else "never" }}</p>
+</section>
+{% endblock %}

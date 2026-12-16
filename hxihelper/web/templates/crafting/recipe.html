@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="crumbs"><a href="/crafting">Crafting Recipes</a>{% if r.main_craft %} › <a href="/crafting?craft={{ r.main_craft|urlq }}">{{ r.main_craft }}</a>{% endif %}</p>
+<h1>{{ r.result }}{% if r.result_qty > 1 %} <span class="muted">x{{ r.result_qty }}</span>{% endif %}</h1>
+<p class="muted">{% if r.band %}{{ r.band }}{% endif %}{% if r.expansion %} · {{ r.expansion }}{% endif %}</p>
+{% if r.needs_verification %}<p class="warn">⚠ The wiki flags part of this recipe as needing verification.</p>{% endif %}
+
+<div class="cols">
+  <section class="card">
+    <h2>Skill</h2>
+    <table class="kv">
+      {% for c in r.crafts %}
+      <tr class="{% if c.craft == r.main_craft %}strong{% endif %}"><th>{{ c.craft }}</th><td>{{ c.level_text or (c.level if c.level is not none else 'unknown') }}{% if c.craft == r.main_craft and r.crafts|length > 1 %} <span class="muted">(main)</span>{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+    {% if r.kind == 'synthesis' %}
+    <h2>Crystal</h2>
+    <p><span class="crystal crystal-{{ (r.crystal or '')|lower }}"><strong>{{ r.crystal or '?' }}</strong></span></p>
+    {% if r.key_items %}<h2>Required key item / support</h2><ul>{% for k in r.key_items %}<li>{{ k }}</li>{% endfor %}</ul>{% endif %}
+    {% endif %}
+  </section>
+
+  <section class="card">
+    {% if r.kind == 'synthesis' %}
+    <h2>Ingredients</h2>
+    <ul class="ingredients">
+      {% for i in r.ingredients %}
+      <li><a href="/crafting?q={{ i.name|urlq }}&mode=ingredient&exact=1" title="Recipes that use {{ i.name }}">{{ i.name }}</a>{% if i.qty > 1 %} x{{ i.qty }}{% endif %}
+        {% if i.name in craftable %} <a class="chip" href="/crafting?q={{ i.name|urlq }}&mode=result&exact=1">⚒ how to make</a>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    <p class="muted small">Click an ingredient to see every recipe that uses it.</p>
+    {% if r.hq %}
+    <h2>High quality</h2>
+    <ul>{% for h in r.hq %}<li>{{ h.tier }}: {{ h.name }}{% if h.qty > 1 %} x{{ h.qty }}{% endif %}</li>{% endfor %}</ul>
+    {% endif %}
+    {% endif %}
+  </section>
+</div>
+
+<p class="links">
+  {% if item_link %}<a href="{{ item_link }}">View {{ r.result }} in Weapons / Armor</a> · {% endif %}
+  <a href="/crafting?q={{ r.result|urlq }}&mode=ingredient&exact=1">Recipes that use {{ r.result }}</a> ·
+  <a href="/crafting?q={{ r.result|urlq }}&mode=result&exact=1">All recipes that make {{ r.result }}</a>
+  {% if r.result_url %} · <a href="{{ r.result_url }}" target="_blank" rel="noopener">Item on the wiki ↗</a>{% endif %}
+  {% if r.source_url %} · <a href="{{ r.source_url }}" target="_blank" rel="noopener">Recipe list on the wiki ↗</a>{% endif %}
+</p>
+{% endblock %}

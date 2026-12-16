@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import th %}
+{% block content %}
+<h1>Crafting Recipes</h1>
+<div class="split">
+  <nav class="sidelist">
+    <a href="{{ link(craft='') }}" class="{% if not craft %}active{% endif %}">All crafts <span class="count">{{ "{:,}".format(counts.get('__all__', 0)) }}</span></a>
+    {% for c in crafts %}
+    <a href="{{ link(craft=c) }}" class="{% if craft == c %}active{% endif %}">{{ c }} <span class="count">{{ "{:,}".format(counts.get(c, 0)) }}</span></a>
+    {% endfor %}
+  </nav>
+  <div>
+    <form class="filters" method="get" action="/crafting">
+      {% if craft %}<input type="hidden" name="craft" value="{{ craft }}">{% endif %}
+      {% if sort.key != 'level' or sort.desc %}<input type="hidden" name="sort" value="{{ sort.key }}"><input type="hidden" name="dir" value="{{ sort.dir }}">{% endif %}
+      <input type="search" name="q" value="{{ text }}" placeholder="Search items…" autofocus>
+      <select name="mode">
+        {% for value, label in modes %}<option value="{{ value }}" {% if mode == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <label><input type="checkbox" name="exact" value="1" {% if exact %}checked{% endif %}> Exact name</label>
+      <label>Level <input type="number" name="min" min="0" max="120" value="{{ min if min is not none else '' }}" class="num">
+        – <input type="number" name="max" min="0" max="120" value="{{ max if max is not none else '' }}" class="num"></label>
+      {% if craft %}
+      <input type="hidden" name="sub" value="0">
+      <label title="Also list recipes where {{ craft }} is only a secondary requirement"><input type="checkbox" name="sub" value="1" {% if include_sub %}checked{% endif %}> Include sub-craft recipes</label>
+      {% endif %}
+      <button class="btn">Search</button>
+    </form>
+    <p class="muted">{{ "{:,}".format(rows|length) }} recipe{{ '' if rows|length == 1 else 's' }}{% if truncated %} shown — there are more; narrow the search to see them{% endif %}</p>
+    {% if rows %}
+    <table class="data">
+      <thead><tr>{{ th('Item', 'item', sort, link) }}{{ th('Lvl', 'level', sort, link, 'c') }}{{ th('Crafts', 'crafts', sort, link) }}{{ th('Crystal', 'crystal', sort, link) }}{{ th('Ingredients', 'ingredients', sort, link) }}</tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td><a href="/crafting/recipe/{{ r.key }}">{{ r.result }}{% if r.result_qty > 1 %} x{{ r.result_qty }}{% endif %}</a>{% if r.needs_verification %} <span class="warn" title="The wiki marks this recipe as needing verification">⚠</span>{% endif %}</td>
+          <td class="c">{{ r.level_text or (r.craft_level if r.craft_level is not none else '?') }}</td>
+          <td class="small">{{ r.crafts }}</td>
+          <td><span class="crystal crystal-{{ (r.crystal or '')|lower }}">{{ r.crystal or '' }}</span></td>
+          <td class="small">{{ r.ingredients }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% elif counts.get('__all__', 0) == 0 %}
+    <div class="card"><p>No recipes yet. Click <strong>⟳ Update</strong> to download them from the wiki (about 5 minutes).</p></div>
+    {% else %}
+    <p>No recipes match.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
