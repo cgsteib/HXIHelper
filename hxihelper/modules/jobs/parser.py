@@ -373,3 +373,26 @@ def parse_merit_costs(html: str) -> dict:
     if m:
         costs["max_per_group"] = int(m.group(1))
     return costs
+
+
+def parse_job_icons(html: str) -> dict[str, str]:
+    """Category:Jobs shows each job as a linked picture followed by its name.
+    Returns {abbr: image path}, taking the largest size the page offers."""
+    soup = BeautifulSoup(html, "html.parser")
+    root = soup.select_one("#mw-content-text") or soup
+    icons: dict[str, str] = {}
+    for a in root.find_all("a", href=True):
+        img = a.find("img")
+        title = title_from_url(a["href"])
+        if not img or not title:
+            continue
+        abbr = JOB_BY_NAME.get(title.replace("_", " ").lower())
+        if not abbr or abbr in icons:
+            continue
+        src = img.get("src") or ""
+        srcset = [part.strip().split(" ")[0] for part in (img.get("srcset") or "").split(",") if part.strip()]
+        if srcset:
+            src = srcset[-1]
+        if src:
+            icons[abbr] = src
+    return icons

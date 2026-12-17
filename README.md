@@ -12,8 +12,8 @@ you use it in your web browser. It collects game reference data from the
 - **Weapons / Armor:** stats, level, jobs and races for every item, and how to get it: crafted (linked
   to the recipe), sold by an NPC (price, NPC, zone and map grid), dropped by a mob (name, level, zone),
   or a quest or mission reward. Desynthesis results and HorizonXI-specific changes are included too.
-- **Jobs:** for every job, its abilities, traits and spells (with level, MP, casting time and element),
-  weapon skill ranks with links to the weapons it can use and each weapon type's weapon skills, the full
+- **Jobs:** a grid of every job with its picture from the wiki. For every job, its abilities, traits and spells (with level, MP, casting time and element),
+  weapons ordered by skill rank (each a collapsible panel with a link to the weapons it can use and that type's weapon skills), the full
   skill-cap table, merits with their point costs, and pet commands for Summoner, Beastmaster and Puppetmaster.
 - **Private notes** on any page, and your own **out-of-era** flag for any item. Both stay on your computer.
 - **Sortable tables:** click a column heading to sort by it, and click again to reverse the order.

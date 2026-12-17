@@ -148,3 +148,23 @@ table.kv tr.strong th, table.kv tr.strong td { color: var(--ink); font-weight: 7
 .note-hint { font-size: .78rem; margin: .4rem 0 0; }
 
 .footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 1.5rem; }
+
+/* Jobs (v0.2.1) */
+.job-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .8rem; }
+.job-tile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .3rem; padding: .9rem .6rem; }
+.job-icon { width: 96px; height: 96px; object-fit: contain; }
+.job-icon-missing { display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  background: var(--row-alt); color: var(--muted); font-weight: 700; font-size: 1.4rem; }
+.job-name { font-weight: 600; }
+.job-abbr { font-size: .85rem; color: var(--muted); letter-spacing: .05em; }
+.job-title { display: flex; align-items: center; gap: .6rem; }
+.job-icon-small { width: 48px; height: 48px; object-fit: contain; }
+.weapon-panel { border: 1px solid var(--line); border-radius: var(--radius); margin: .6rem 0; background: var(--panel); }
+.weapon-panel > summary { cursor: pointer; padding: .6rem .8rem; list-style: none; display: flex; align-items: center;
+  gap: .5rem; flex-wrap: wrap; }
+.weapon-panel > summary::-webkit-details-marker { display: none; }
+.weapon-panel > summary::before { content: "▸"; color: var(--muted); width: 1em; }
+.weapon-panel[open] > summary::before { content: "▾"; }
+.weapon-panel > summary:hover { background: rgba(0, 0, 0, .03); }
+.weapon-name { font-weight: 600; }
+.weapon-body { padding: 0 .8rem .8rem; }

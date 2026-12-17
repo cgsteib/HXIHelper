@@ -23,11 +23,13 @@ from . import (
     FAMILIARS_PAGE,
     JOB_TITLES,
     JOBS,
+    JOBS_PAGE,
     MAGIC_CATEGORIES,
     MANEUVERS_PAGE,
     MERITS_PAGE,
     PET_COMMANDS_PAGE,
     WEAPON_SKILL_CATEGORIES,
+    rank_key,
 )
 from .parser import (
     Detail,
@@ -36,6 +38,7 @@ from .parser import (
     parse_category_members,
     parse_detail_page,
     parse_familiars,
+    parse_job_icons,
     parse_job_page,
     parse_maneuvers,
     parse_merit_costs,
@@ -45,7 +48,8 @@ from .store import JobsStore
 log = logging.getLogger(__name__)
 
 DETAILS_JOB = "jobs-details"
-EXTRA_PAGES = [BLOOD_PACT_PAGE, FAMILIARS_PAGE, PET_COMMANDS_PAGE, MANEUVERS_PAGE, AUTOMATON_PAGE, MERITS_PAGE]
+EXTRA_PAGES = [JOBS_PAGE, BLOOD_PACT_PAGE, FAMILIARS_PAGE, PET_COMMANDS_PAGE, MANEUVERS_PAGE, AUTOMATON_PAGE,
+               MERITS_PAGE]
 
 
 class JobsModule(Module):
@@ -109,7 +113,29 @@ class JobsModule(Module):
             parse_extra(MANEUVERS_PAGE, parse_maneuvers), parse_extra(AUTOMATON_PAGE, parse_automaton_commands),
             parse_extra(MERITS_PAGE, parse_merit_costs))
         await record_pages(self.ctx, fetched)
+        have = {page.abbr for page in pages}
+        icons = {abbr: src for abbr, src in (parse_extra(JOBS_PAGE, parse_job_icons) or {}).items() if abbr in have}
+        await self._fetch_icons(job, icons)
         return f"{count} jobs"
+
+    async def _fetch_icons(self, job, icons: dict[str, str]) -> None:
+        """Job pictures: one request each, only when we don't have that picture yet."""
+        needed = await asyncio.to_thread(self.store.icons_needed, icons)
+        for abbr, src in needed.items():
+            job.progress(message=f"Jobs: downloading the {abbr} picture")
+            url = src if src.startswith(("http://", "https://")) else self.ctx.client.base_url + "/" + src.lstrip("/")
+            try:
+                resp = await self.ctx.client.get(url, LISTS)
+            except DisallowedByRobots:
+                continue
+            if resp.status == 404:
+                continue
+            if not resp.ok:
+                raise WikiUnavailable(f"{url}: HTTP {resp.status}")
+            ext = src.rsplit(".", 1)[-1].lower()
+            content_type = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif",
+                            "webp": "image/webp", "svg": "image/svg+xml"}.get(ext, "application/octet-stream")
+            await asyncio.to_thread(self.store.save_icon, abbr, src, content_type, resp.body)
 
     async def after_refresh(self) -> None:
         self.start_details_job()
@@ -192,6 +218,7 @@ class JobsModule(Module):
     def routes(self):
         return [
             web.get("/jobs", self.index),
+            web.get("/jobs/icon/{abbr}", self.job_icon),
             web.get("/jobs/{abbr}", self.job_page),
             web.get("/api/job-pages/{abbr}/status", self.job_status),
         ]
@@ -221,6 +248,8 @@ class JobsModule(Module):
                     "url": equipment.list_url(category, abbr) if equipment else None,
                     "weapon_skills": await equipment.weapon_skills(category) if equipment else [],
                 })
+        # Best rank first (A+, A, A-, B+, ...); ties keep the wiki's order.
+        weapons.sort(key=lambda w: rank_key(w["rank"]))
         magic = [s for s in job["skills"] if s["group"] == "magic"]
         defensive = [s for s in job["skills"] if s["group"] == "defensive"]
         rank_of = {s["skill"]: s["rank"] for s in job["skills"]}
@@ -230,6 +259,13 @@ class JobsModule(Module):
             "job": job, "abbr": abbr, "weapons": weapons, "magic": magic, "defensive": defensive,
             "rank_of": rank_of, "delay": int(self.ctx.client.delay), "wiki_title": JOB_TITLES.get(abbr),
         }, note_key=f"job:{abbr}", note_title=f"Job: {job['name']} ({abbr})", page_title=f"{job['name']} ({abbr})")
+
+    async def job_icon(self, request: web.Request):
+        icon = await asyncio.to_thread(self.store.icon, request.match_info["abbr"].upper())
+        if icon is None:
+            raise web.HTTPNotFound()
+        content_type, body = icon
+        return web.Response(body=body, content_type=content_type, headers={"Cache-Control": "max-age=86400"})
 
     async def job_status(self, request: web.Request):
         abbr = request.match_info["abbr"].upper()

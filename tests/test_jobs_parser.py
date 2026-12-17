@@ -94,3 +94,15 @@ def test_store_pet_sections(tmp_path):
     assert store.job("XYZ") is None
     assert "Ready" not in store.pending_titles()
     assert "Sic" in store.pending_for_job("BST") and "Sic" not in store.pending_for_job("WAR")
+
+
+def test_job_icons_and_rank_order():
+    from hxihelper.modules.jobs import rank_key
+    from hxihelper.modules.jobs.parser import parse_job_icons
+
+    icons = parse_job_icons(read("jobs/Category_Jobs.html"))
+    assert icons == {"WAR": "/w/images/4/45/Mandy_WAR_noBG.png", "WHM": "/w/images/2/25/Mandy_WHM_noBG.png",
+                     "RNG": "/w/images/e/e6/RANGER.png"}
+    ranks = ["B-", "D", "A+", "C+", "A-", "B", "A", "B+", "C", "E", "?"]
+    assert sorted(ranks, key=rank_key) == ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "D", "E", "?"]
+    assert rank_key("A\u2212") == rank_key("A-")

@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS job_blood_pacts (position INTEGER, kind TEXT, level I
 CREATE TABLE IF NOT EXISTS job_familiars (position INTEGER, name TEXT, jug TEXT, family TEXT, ready_moves TEXT,
                                           type TEXT, level_available INTEGER, level_cap INTEGER, time TEXT);
 CREATE TABLE IF NOT EXISTS job_maneuvers (position INTEGER, level INTEGER, name TEXT, element TEXT, stat TEXT);
+-- Job pictures from Category:Jobs, downloaded once and again only if the wiki swaps the picture.
+CREATE TABLE IF NOT EXISTS job_icons (abbr TEXT PRIMARY KEY, url TEXT NOT NULL, content_type TEXT, image BLOB);
 CREATE TABLE IF NOT EXISTS job_automaton (position INTEGER, level INTEGER, name TEXT, effect TEXT);
 """
 
@@ -112,6 +114,23 @@ class JobsStore:
             return con.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
         return self.db.call(q)
 
+    # ----------------------------------------------------------------- icons
+    def icons_needed(self, icons: dict[str, str]) -> dict[str, str]:
+        """The icons whose picture we don't have yet, or that the wiki has changed."""
+        def q(con):
+            have = {r[0]: r[1] for r in con.execute("SELECT abbr, url FROM job_icons WHERE image IS NOT NULL")}
+            return {abbr: url for abbr, url in icons.items() if have.get(abbr) != url}
+        return self.db.call(q)
+
+    def save_icon(self, abbr: str, url: str, content_type: str, image: bytes) -> None:
+        self.db.call(lambda con: con.execute("INSERT OR REPLACE INTO job_icons VALUES (?,?,?,?)",
+                                             (abbr, url, content_type, image)))
+
+    def icon(self, abbr: str) -> tuple[str, bytes] | None:
+        row = self.db.call(lambda con: con.execute(
+            "SELECT content_type, image FROM job_icons WHERE abbr = ? AND image IS NOT NULL", (abbr,)).fetchone())
+        return (row[0], bytes(row[1])) if row else None
+
     # --------------------------------------------------------------- details
     _NEEDED = """
         SELECT title, 0 AS rank, 'ability' AS kind FROM job_abilities WHERE title IS NOT NULL
@@ -175,7 +194,8 @@ class JobsStore:
             return [dict(r) for r in con.execute(
                 "SELECT j.abbr, j.name, j.expansion, j.unlock, "
                 "(SELECT COUNT(*) FROM job_abilities a WHERE a.abbr = j.abbr) AS abilities, "
-                "(SELECT COUNT(*) FROM job_spell_levels s WHERE s.abbr = j.abbr) AS spells "
+                "(SELECT COUNT(*) FROM job_spell_levels s WHERE s.abbr = j.abbr) AS spells, "
+                "EXISTS (SELECT 1 FROM job_icons i WHERE i.abbr = j.abbr AND i.image IS NOT NULL) AS has_icon "
                 "FROM jobs j ORDER BY j.position")]
         return self.db.call(q)
 
@@ -185,6 +205,8 @@ class JobsStore:
             if r is None:
                 return None
             job = dict(r)
+            job["has_icon"] = con.execute("SELECT 1 FROM job_icons WHERE abbr = ? AND image IS NOT NULL",
+                                          (abbr,)).fetchone() is not None
             job["skills"] = json.loads(job["skills"] or "[]")
             job["caps"] = json.loads(job["caps"] or "{}")
 

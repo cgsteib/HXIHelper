@@ -8,10 +8,11 @@
 {% endif %}
 <div class="job-grid">
   {% for j in jobs %}
-  <a class="card tile job-tile" href="/jobs/{{ j.abbr }}">
-    <span class="job-abbr">{{ j.abbr }}</span>
+  <a class="card tile job-tile" href="/jobs/{{ j.abbr }}" title="{{ j.expansion }}{% if j.unlock %} · Unlock: {{ j.unlock }}{% endif %}">
+    {% if j.has_icon %}<img class="job-icon" src="/jobs/icon/{{ j.abbr }}" alt="" loading="lazy">
+    {% else %}<span class="job-icon job-icon-missing">{{ j.abbr }}</span>{% endif %}
     <span class="job-name">{{ j.name }}</span>
-    <span class="muted small">{{ j.expansion }}{% if j.unlock %} · {{ j.unlock }}{% endif %}</span>
+    <span class="job-abbr">{{ j.abbr }}</span>
   </a>
   {% endfor %}
 </div>

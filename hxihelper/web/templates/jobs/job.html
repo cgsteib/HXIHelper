@@ -2,7 +2,7 @@
 {% macro pending(text='downloading…') %}<span class="muted small">{{ text }}</span>{% endmacro %}
 {% block content %}
 <p class="crumbs"><a href="/jobs">Jobs</a></p>
-<h1>{{ job.name }} <span class="muted">({{ abbr }})</span></h1>
+<h1 class="job-title">{% if job.has_icon %}<img class="job-icon-small" src="/jobs/icon/{{ abbr }}" alt="">{% endif %}{{ job.name }} <span class="muted">({{ abbr }})</span></h1>
 <p class="subtitle">
   {% if job.expansion %}<span class="badge">{{ job.expansion }}</span>{% endif %}
   {% if job.unlock %}<span class="badge">Unlock: {{ job.unlock }}</span>{% endif %}
@@ -75,10 +75,14 @@
 
 <section class="card" id="weapons">
   <h2>Weapons</h2>
+  {% if weapons %}<p class="muted small">Best skill rank first. Click a weapon to see its weapon skills.</p>{% endif %}
   {% for w in weapons %}
-  <div class="weapon">
-    <h3>{{ w.skill }} <span class="badge">Rank {{ w.rank }}</span>
-      <span class="muted small">cap {{ w.cap37 }} at 37 · {{ w.cap75 }} at 75</span></h3>
+  <details class="weapon-panel">
+    <summary>
+      <span class="weapon-name">{{ w.skill }}</span> <span class="badge">Rank {{ w.rank }}</span>
+      <span class="muted small">cap {{ w.cap37 }} at 37 · {{ w.cap75 }} at 75{% if w.weapon_skills %} · {{ w.weapon_skills|length }} weapon skill{{ '' if w.weapon_skills|length == 1 else 's' }}{% endif %}</span>
+    </summary>
+    <div class="weapon-body">
     {% if w.url %}<p><a href="{{ w.url }}">Show every {{ w.skill|lower }}{{ " weapon" if w.skill in ("Throwing", "Archery", "Marksmanship") else "" }} a {{ job.name }} can use →</a></p>{% endif %}
     {% if w.weapon_skills %}
     <table class="data compact client-sort" id="ws-{{ w.category|lower }}">
@@ -94,7 +98,8 @@
     {% else %}
     <p class="muted small">No weapon skills listed yet; they come with the Weapons / Armor lists on the next Update.</p>
     {% endif %}
-  </div>
+    </div>
+  </details>
   {% else %}
   <p class="muted">No weapon skills listed for this job.</p>
   {% endfor %}

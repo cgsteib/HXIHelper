@@ -30,7 +30,7 @@ into this spec before it is implemented.
 | Crafting Recipes | Built | Browse and search all synthesis recipes (see §5.1) |
 | Weapons / Armor | Built | Equipment details, stats and how to obtain each item (see §5.2) |
 | Fishing | Built | Every fish with its skill level, where to catch it, bait and rods (see §5.3) |
-| Jobs | Built (v0.2.0) | Each job's abilities, traits, spells, weapons and weapon skills (see §5.4) |
+| Jobs | Built (v0.2.0; layout changes in v0.2.1) | Each job's abilities, traits, spells, weapons and weapon skills (see §5.4) |
 
 App-wide features that every module gets are described in §5.0: private notes, the out-of-era
 flag, and sortable tables.
@@ -101,7 +101,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.2.0 (approved by the owner for the Jobs module, §5.4). The version number changes only when the owner
+- **Versioning:** the app is at version 0.2.1 (the owner named it for the Jobs layout changes, §5.4). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -327,7 +327,9 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 
 **Requirements**
 - A **Jobs** tab in the main navigation, listing every job available on HorizonXI, with a page for
-  each job.
+  each job. *(v0.2.1)* The jobs are shown as **tiles in a grid**, each with the job's picture from
+  the wiki's `Category:Jobs` page, its name and its three-letter abbreviation. The picture also
+  appears next to the job's name on its page.
 - A job's page has these sections:
   - **Job abilities:** every ability with the level it's learned and an explanation of what it does.
   - **Job traits:** every trait (and each tier, e.g. Resist Virus II) with its level and an
@@ -336,7 +338,10 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
     magic): every spell with the level **this job** can use it and an explanation, plus its MP
     cost, casting time, element and magic type (e.g. Healing Magic). A spell shared by several jobs
     shows each job's own level on that job's page.
-  - **Weapons:** every weapon type the job can use, with:
+  - **Weapons:** every weapon type the job can use. *(v0.2.1)* Each weapon type is its own
+    collapsible panel, **collapsed by default**, and the panels are ordered by the job's skill rank,
+    best first: A+, A, A-, B+, B, B-, C+, C, C-, D, E, F, G. The panel heading shows the weapon type,
+    rank, caps at 37 and 75, and the number of weapon skills. Each panel has:
     - a link to **Weapons / Armor already filtered to that weapon type and this job**, sorted by
       level (e.g. Warrior → Great Axe opens `/equipment?cat=Great_Axes&job=WAR`);
     - the job's **skill rank** in that weapon type (e.g. "Great Axe A-");
@@ -404,7 +409,15 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
   download, so they cost no extra requests. The weapon skills are stored by Weapons / Armor and
   offered to Jobs through its lookup API, keeping to the module contract.
 
+- **Job pictures** *(v0.2.1)*: `Category:Jobs` shows each job as a linked picture followed by its
+  name. The pictures are under `/w/images/`, which robots.txt allows. The largest size the page
+  offers is used.
+
 **Data rules**
+- Job pictures are downloaded through the same queue and crawl delay as pages, once per job, and
+  again only if the wiki changes which picture it shows (18 requests, about 3 minutes, the first
+  time). `Category:Jobs` itself is a list page, re-read on every Update. Until a picture has
+  arrived, the tile shows the job's abbreviation instead.
 - An ability, trait or spell is downloaded once and shared by every job that uses it.
 - All 18 jobs with wiki pages are available on HorizonXI, including Blue Mage, Corsair and
   Puppetmaster, and are shown as normal jobs. Some wiki pages still call Treasures of Aht Urhgan
@@ -476,6 +489,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-16 | v0.2.1: job weapons in collapsible panels (collapsed by default) ordered by skill rank, best first; Jobs tab as a grid of tiles with the wiki's job pictures | Owner feedback; version named by the owner |
 | 2026-12-16 | v0.2.0 built: Jobs tab. Job explanations download in the background after the lists (abilities and traits first, then pet commands, then spells); opening a job page fetches its missing pages first and the page reloads itself when they arrive. Pages the wiki doesn't have are shown as "The wiki has no page for this yet" and not asked for again until the wiki lists them | Implementation choices |
 
 ## 8. Open questions

@@ -26,6 +26,7 @@ JOB_MAGIC = {
 }
 PET_JOBS = {"SMN", "BST", "PUP", "DRG"}
 
+JOBS_PAGE = "Category:Jobs"  # job icons
 PET_COMMANDS_PAGE = "Category:Pet_Commands"
 BLOOD_PACT_PAGE = "Blood_Pact"
 FAMILIARS_PAGE = "Category:Familiars"
@@ -42,3 +43,11 @@ WEAPON_SKILL_CATEGORIES = {
 }
 
 DEFAULT_MERIT_COSTS = {"1": [1, 2, 3, 4, 5], "2": [3, 4, 5, 5, 5], "max_per_item": 5, "max_per_group": 10}
+
+# Skill ranks, best first (spec §5.4: weapons are listed in this order).
+RANK_ORDER = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D", "E", "F", "G"]
+
+
+def rank_key(rank: str) -> int:
+    rank = (rank or "").strip().replace("\u2212", "-")
+    return RANK_ORDER.index(rank) if rank in RANK_ORDER else len(RANK_ORDER)

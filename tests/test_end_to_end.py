@@ -27,6 +27,7 @@ PAGES = {
     "/Emperor_Hairpin": "equipment/Emperor_Hairpin.html",
     "/Conqueror": "equipment/Conqueror.html",
     # Jobs (spec §5.4)
+    "/Category:Jobs": "jobs/Category_Jobs.html",
     "/Warrior": "jobs/Warrior.html",
     "/White_Mage": "jobs/White_Mage.html",
     "/Berserk": "jobs/Berserk.html",
@@ -69,6 +70,8 @@ class FakeWiki:
                 f"<url><loc>{base}/{t}</loc><lastmod>{lm}</lastmod></url>" for t, lm in self.lastmods.items()
             ) + "</urlset>"
             return web.Response(body=gzip.compress(xml.encode()), content_type="application/x-gzip")
+        if path.startswith("/w/images/"):
+            return web.Response(body=(FIX / "jobs/icon.png").read_bytes(), content_type="image/png")
         name = PAGES.get(path)
         if name is None:
             raise web.HTTPNotFound()
@@ -124,6 +127,9 @@ def test_full_flow(tmp_path):
             assert order == ["/Bronze_Sword", "/Emperor_Hairpin", "/Conqueror"]
 
             # ---- Second update: only the changed page is fetched again.
+            # Job pictures: the largest size offered, one request per job (RNG has no page in the fake wiki).
+            icon_hits = [h for h in fake.hits if h.startswith("/w/images/")]
+            assert sorted(icon_hits) == ["/w/images/2/25/Mandy_WHM_noBG.png", "/w/images/4/45/Mandy_WAR_noBG.png"]
             fake.hits.clear()
             fake.lastmods["Emperor_Hairpin"] = "2026-12-20T00:00:00Z"
             start_update(ctx)
@@ -222,7 +228,19 @@ def test_full_flow(tmp_path):
             # ---- Jobs (spec §5.4)
             text = await (await client.get("/jobs")).text()
             assert 'href="/jobs/WAR"' in text and 'href="/jobs/WHM"' in text and 'data-key="job-list:all"' in text
+            # job tiles with the wiki's pictures (spec §5.4, v0.2.1)
+            assert 'class="job-grid"' in text and 'src="/jobs/icon/WAR"' in text
+            assert 'job-icon-missing">MNK' not in text  # Monk has no page in the fake wiki
+            r = await client.get("/jobs/icon/WAR")
+            assert r.status == 200 and r.content_type == "image/png"
+            assert (await r.read()).startswith(b"\x89PNG")
+            assert (await client.get("/jobs/icon/MNK")).status == 404
+            # ...and a later Update doesn't download them again (see the refetched check above)
             text = await (await client.get("/jobs/war")).text()
+            # weapons: one collapsed panel each, best rank first (Great Axe A+, Sword B, Dagger B-, Throwing D)
+            assert '<details class="weapon-panel">' in text and "weapon-panel\" open" not in text
+            order = [text.index(f'weapon-name">{w}<') for w in ("Great Axe", "Sword", "Dagger", "Throwing")]
+            assert order == sorted(order)
             assert "Warrior" in text and "Berserk" in text and "Double Attack" in text
             assert "Mighty Strikes" in text
             # explanations from the ability and trait pages
