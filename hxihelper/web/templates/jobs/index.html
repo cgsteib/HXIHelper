@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Jobs</h1>
+{% if jobs %}
+{% if status.pending %}
+<p class="muted">Ability, trait and spell explanations: {{ "{:,}".format(status.detailed) }} of {{ "{:,}".format(status.pages) }} pages
+  downloaded. The rest arrive in the background; opening a job fetches its pages first.</p>
+{% endif %}
+<div class="job-grid">
+  {% for j in jobs %}
+  <a class="card tile job-tile" href="/jobs/{{ j.abbr }}">
+    <span class="job-abbr">{{ j.abbr }}</span>
+    <span class="job-name">{{ j.name }}</span>
+    <span class="muted small">{{ j.expansion }}{% if j.unlock %} · {{ j.unlock }}{% endif %}</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p>No jobs yet. Click <strong>⟳ Update</strong> to download them from the wiki.</p></div>
+{% endif %}
+{% endblock %}

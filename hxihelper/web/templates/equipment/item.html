@@ -18,7 +18,7 @@
 </div>
 
 {% if waiting %}
-<div class="card waiting" data-poll-key="{{ row.key }}">
+<div class="card waiting" data-poll-url="/api/equipment/item/{{ row.key|urlq }}/status">
   <p><strong>Details are on their way.</strong> This item's page hasn't been downloaded yet, so it has been moved to
     the front of the queue. It should arrive within about {{ queue_delay }}–{{ queue_delay * 2 }} seconds; this page
     will refresh itself. Below are the basics from the item list.</p>

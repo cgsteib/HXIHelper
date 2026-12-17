@@ -16,6 +16,7 @@ from ..jobs import JobManager
 from ..modules.crafting.module import CraftingModule
 from ..modules.equipment.module import EquipmentModule
 from ..modules.fishing.module import FishingModule
+from ..modules.jobs.module import JobsModule
 from ..refresh import start_update
 from ..updates import update_loop
 from ..userdata import UserData
@@ -26,7 +27,7 @@ UPDATE_TASK_KEY = web.AppKey("update_task", asyncio.Task)
 
 log = logging.getLogger(__name__)
 
-MODULES = [CraftingModule, FishingModule, EquipmentModule]
+MODULES = [CraftingModule, FishingModule, EquipmentModule, JobsModule]
 
 
 def build_context(paths: AppPaths, settings: Settings, wiki_base: str = WIKI_BASE,

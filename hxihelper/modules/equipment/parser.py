@@ -49,7 +49,7 @@ def rich_text(node: Tag | None, keep_breaks: bool = True) -> str:
                 out.append("\n")
             elif child.name == "img":
                 alt = clean(child.get("alt", ""))
-                if alt and not re.search(r"verification|information needed|rare|exclusive", alt, re.I):
+                if alt and not re.search(r"verification|information needed|rare|exclusive", alt, re.IGNORECASE):
                     out.append(f" {alt} ")
             elif child.name in ("li", "p", "div", "dd", "tr"):
                 out.append("\n")
@@ -85,7 +85,7 @@ def _jobs(cell: Tag | None) -> str:
 
 def jobs_norm(jobs: str) -> str:
     """' WAR RDM THF ' form for whole-word matching; 'ALL' for all jobs."""
-    if re.search(r"all jobs", jobs, re.I):
+    if re.search(r"all jobs", jobs, re.IGNORECASE):
         return " ALL "
     codes = re.findall(r"\b[A-Z]{3}\b", jobs)
     return " " + " ".join(codes) + " " if codes else ""
@@ -201,6 +201,68 @@ def parse_list_page(html: str, category: str) -> list[ListItem]:
                 item.horizon = _none_if_none(rich_text(cell("horizon changes")))
             items.append(item)
     return items
+
+
+# --------------------------------------------------------------------------- #
+# Weapon skills (the "Weapon Skills" table on each weapon-type page, spec §5.4)
+# --------------------------------------------------------------------------- #
+
+@dataclass
+class WeaponSkill:
+    name: str
+    category: str
+    title: str | None = None
+    requirements: str = ""
+    description: str = ""
+    skillchain: list[str] = field(default_factory=list)
+    modifiers: list[str] = field(default_factory=list)
+    horizon: str = ""
+
+
+def _no_shy(text: str) -> str:
+    return text.replace("\xad", "")
+
+
+def parse_weapon_skills(html: str, category: str) -> list[WeaponSkill]:
+    soup = BeautifulSoup(html, "html.parser")
+    root = soup.select_one("#mw-content-text") or soup
+    out: list[WeaponSkill] = []
+    for table in root.find_all("table"):
+        headers = _headers(table)
+        if not headers or headers[0] != "name" or "requirements" not in headers:
+            continue
+        col = {h: i for i, h in enumerate(headers)}
+        desc_i = next((i for h, i in col.items() if h.startswith("description")), None)
+        hz_i = next((i for h, i in col.items() if h.startswith("horizon")), None)
+        for row in table.find_all("tr")[1:]:
+            cells = row.find_all(["td", "th"], recursive=False)
+            if len(cells) < 2 or all(c.name == "th" for c in cells):
+                continue
+            name, title = _first_link(cells[0])
+            if not name:
+                continue
+            ws = WeaponSkill(name=_no_shy(name), category=category, title=title,
+                             requirements=rich_text(cells[col["requirements"]], keep_breaks=False))
+            if desc_i is not None and desc_i < len(cells):
+                cell = cells[desc_i]
+                parts = cell.find_all("div", recursive=False)
+                flex = cell.find("div", class_="flex-container")
+                if parts:
+                    ws.description = rich_text(parts[0], keep_breaks=False)
+                if flex is not None:
+                    blocks = flex.find_all("div", recursive=False)
+                    if blocks:
+                        ws.skillchain = [_no_shy(clean(a.get_text())) for a in blocks[0].find_all("a")
+                                         if clean(a.get_text())]
+                    if len(blocks) > 1:
+                        ws.modifiers = [clean(d.get_text(" ")).replace(" :", ":") for d in blocks[1].find_all("div")
+                                        if clean(d.get_text())]
+                if not ws.description:
+                    ws.description = rich_text(cell, keep_breaks=False)
+            if hz_i is not None and hz_i < len(cells):
+                ws.horizon = _none_if_none(rich_text(cells[hz_i]))
+            out.append(ws)
+    return out
 
 
 # --------------------------------------------------------------------------- #
@@ -383,7 +445,7 @@ def rich_text_list(nodes: list[Tag]) -> str:
     return "\n".join(t for t in (rich_text(n) for n in nodes) if t)
 
 
-_YIELD = re.compile(r"^(Yield|HQ\s*\d?)\s*:\s*(.+?)(?:\s*x\s*(\d+))?\s*$", re.I)
+_YIELD = re.compile(r"^(Yield|HQ\s*\d?)\s*:\s*(.+?)(?:\s*x\s*(\d+))?\s*$", re.IGNORECASE)
 
 
 def _parse_desynthesis(nodes: list[Tag]) -> list[dict]:
@@ -436,7 +498,7 @@ def detect_out_of_era(soup: BeautifulSoup, cats: list[str]) -> tuple[bool, str]:
     first = root.find(["div", "p", "table"], recursive=False)
     if first is not None:
         banner = clean(first.get_text(" "))
-        if re.search(r"coming in patch|not available on horizonxi|out of era", banner, re.I):
+        if re.search(r"coming in patch|not available on horizonxi|out of era", banner, re.IGNORECASE):
             return True, banner[:120]
     return False, ""
 

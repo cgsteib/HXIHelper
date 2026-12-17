@@ -30,6 +30,7 @@ into this spec before it is implemented.
 | Crafting Recipes | Built | Browse and search all synthesis recipes (see §5.1) |
 | Weapons / Armor | Built | Equipment details, stats and how to obtain each item (see §5.2) |
 | Fishing | Built | Every fish with its skill level, where to catch it, bait and rods (see §5.3) |
+| Jobs | Built (v0.2.0) | Each job's abilities, traits, spells, weapons and weapon skills (see §5.4) |
 
 App-wide features that every module gets are described in §5.0: private notes, the out-of-era
 flag, and sortable tables.
@@ -100,7 +101,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.1.0. The version number changes only when the owner
+- **Versioning:** the app is at version 0.2.0 (approved by the owner for the Jobs module, §5.4). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -322,6 +323,106 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
   a red "!!!" marker.
 - One page request, made during every Update, like the other list pages.
 
+### 5.4 Jobs (v0.2.0)
+
+**Requirements**
+- A **Jobs** tab in the main navigation, listing every job available on HorizonXI, with a page for
+  each job.
+- A job's page has these sections:
+  - **Job abilities:** every ability with the level it's learned and an explanation of what it does.
+  - **Job traits:** every trait (and each tier, e.g. Resist Virus II) with its level and an
+    explanation.
+  - **Spells**, for jobs that cast them (white and black magic, songs, ninjutsu, summoning, blue
+    magic): every spell with the level **this job** can use it and an explanation, plus its MP
+    cost, casting time, element and magic type (e.g. Healing Magic). A spell shared by several jobs
+    shows each job's own level on that job's page.
+  - **Weapons:** every weapon type the job can use, with:
+    - a link to **Weapons / Armor already filtered to that weapon type and this job**, sorted by
+      level (e.g. Warrior → Great Axe opens `/equipment?cat=Great_Axes&job=WAR`);
+    - the job's **skill rank** in that weapon type (e.g. "Great Axe A-");
+    - the **weapon skills** for that weapon type, each with its requirements (e.g. "30 skill
+      level", or a quest), an explanation, its skillchain properties, and its stat modifiers
+      (e.g. STR 20%, INT 20%).
+  - **Magic skills:** the job's rank in each magic skill it has (e.g. "Healing Magic A+"), shown
+    the same way.
+  - **Skill caps:** a table of the job's skill cap at every level from 1 to 75, one column per
+    weapon, defensive and magic skill it has, so you can see what a skill caps at for any level.
+    It is collapsed by default, and the current skill rank is shown in each column heading.
+  - **Merits:** every job-specific merit, in Group 1 and Group 2, each with its description and
+    the merit points it costs.
+    - Group 1: 1, 2, 3, 4 and 5 points for the 1st to 5th upgrade (15 for all five).
+    - Group 2: 3, 4, 5, 5 and 5 points (22 for all five).
+    - Each merit can be upgraded at most 5 times, and each group allows at most 10 upgrades per
+      job.
+  - **Pet commands**, for the pet jobs:
+    - **Summoner:** every Blood Pact (Rage, Ward and Astral Flow), with the level, avatar, MP cost,
+      element and effect. They can be grouped or filtered by avatar.
+    - **Beastmaster:** the pet commands (Fight, Heel, Sic, Ready, Reward, …), each with its level
+      and explanation, and every familiar (jug pet), with the jug item, its Ready moves (with
+      charges), the level it becomes available, and its level cap and duration.
+    - **Puppetmaster:** the automaton commands (Activate, Deploy, Retrieve, …) with level and
+      explanation, and the elemental Maneuvers with their level, element and associated stat.
+- Abilities, traits, spells, merits and pet commands are listed in level order, and their tables
+  can be sorted (§5.0).
+- Notes (§5.0) work on the Jobs tab and on every job page, keyed `job-list:all` and `job:<ABBR>`.
+
+**Data source (as observed 2026-12-16)**
+- **Job pages** (`/Warrior`, `/White_Mage`, …): 18 jobs have pages. Dancer and Scholar don't
+  exist on the HorizonXI wiki (404), so they are not shown. The page tables include:
+  - **Job Abilities:** columns Level / Name.
+  - **Job Traits:** columns Level / Trait.
+  - **Skills:** columns Skill / Rank / 37 / 75, split into weapon skills (Hand-to-Hand … Throwing),
+    defensive skills (Evasion, Shield, …) and magic skills.
+  - **Skill caps:** a collapsed table with columns Level / one per skill, with a row for every
+    level 1–75.
+  - **Group 1 Merits / Group 2 Merits:** columns Name / Description.
+  - Also job-specific equipment, which is not used here.
+- **Ability pages** (e.g. `/Berserk`): a "Job Ability" box with the description, job, level,
+  recast and duration, followed by Notes and Horizon Changes.
+- **Trait pages** (e.g. `/Double_Attack`): "Description: …", then a table of the jobs that learn
+  each tier and at what level.
+- **Spells:** no single per-job list exists. The spells are the members of the magic categories,
+  each under 200 pages, so they can be listed without paging: `Category:White_Magic` (117),
+  `Category:Black_Magic` (108), `Category:Songs` (86), `Category:Ninjutsu` (42),
+  `Category:Summoning_Magic` (99) and `Category:Blue_Magic` (121). Each spell's page has a
+  `table.infobox-magic` with the description, MP cost, element, casting and recast time, and
+  **Jobs** with each job's level (e.g. "White Mage Lv. 1, Red Mage Lv. 3, Paladin Lv. 5").
+- **Merit costs:** `Category:Merit_Points` states the costs in text: Group 1 "[1>2>3>4>5]",
+  Group 2 "[3>4>5>5>5]", "Maximum per item: 5", "Max combo: 10 (for each job)".
+- **Pet commands:**
+  - `/Blood_Pact`: tables for Astral Flow, Rage and Ward with columns Lv. / Blood Pact / Avatar /
+    MP / Element / Effect (Rage also has damage type and skillchain).
+  - `Category:Familiars` (reached from `/Jug_Pet`): one table with columns Familiar / Family /
+    Ready Moves / Type / Job Level Available / Base Level / Cap / Time.
+  - `Category:Pet_Commands`: 27 pages (fewer than 200, so no paging), each with a "Pet Command" box
+    giving the description, job and level.
+  - `/Maneuvers`: a table with columns Level / Maneuver / Element / Associated Stat. `/Automaton`
+    has a Pet Commands table with columns Level / Command / Effect.
+- **Weapon skills:** the weapon-type category pages that Weapons / Armor already downloads
+  (`Category:Swords`, …) each have a table with columns Name / Requirements /
+  Description/Skillchain Properties/Modifiers / Horizon Changes. These are parsed from the same
+  download, so they cost no extra requests. The weapon skills are stored by Weapons / Armor and
+  offered to Jobs through its lookup API, keeping to the module contract.
+
+**Data rules**
+- An ability, trait or spell is downloaded once and shared by every job that uses it.
+- All 18 jobs with wiki pages are available on HorizonXI, including Blue Mage, Corsair and
+  Puppetmaster, and are shown as normal jobs. Some wiki pages still call Treasures of Aht Urhgan
+  content "planned" or "not in yet" (e.g. the Automaton page); those notes are out of date and are
+  ignored. Jobs have no out-of-era flag.
+- **Download size:** the 18 job pages and 6 magic category listings are list pages, re-fetched on
+  every Update (24 requests, about 4 minutes). On top of that come about 200 ability pages, 56
+  trait pages and about 570 spell pages: roughly **830 pages, about 2.5 hours the first time** at
+  the 10-second crawl delay. Like item details, they download in the background after the lists,
+  resume after a restart, and later Updates only fetch pages edited since. Opening a job page
+  moves that job's missing pages to the front of the queue.
+- Pet commands and merit costs add about 33 more pages (Blood Pact, Familiars, Maneuvers,
+  Automaton, merit points and the 27 pet-command pages), about 6 more minutes the first time.
+- Merit costs come from the group (1 or 2), not from each merit's own page, so merits need no
+  extra requests beyond the job pages.
+- This module adds new pages to download; it doesn't need anything new from the weapon and armor
+  item pages already downloaded, so those are not downloaded again (see §8).
+
 ## 6. Non-functional requirements
 
 - **Respecting the wiki:** downloading is deliberately slow, so HXIHelper never causes problems
@@ -371,13 +472,19 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Fishing moves out of Crafting Recipes into its own module and tab | User feedback |
 | 2026-12-16 | Confirmed extras: sort kept in the page address; fish search by location and rod; rods that may break marked; fish pages link to recipes that use the fish | Confirmed by user |
 | 2026-12-16 | Sorting, the Fishing module and the confirmed extras built; still version 0.1.0 | User direction |
+| 2026-12-16 | Jobs module specified for v0.2.0; version 0.2.0 approved by the owner | User request |
+| 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
+| 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-16 | v0.2.0 built: Jobs tab. Job explanations download in the background after the lists (abilities and traits first, then pet commands, then spells); opening a job page fetches its missing pages first and the page reloads itself when they arrive. Pages the wiki doesn't have are shown as "The wiki has no page for this yet" and not asked for again until the wiki lists them | Implementation choices |
 
 ## 8. Open questions
 
 - Later: will HXIHelper need per-player data (characters, jobs, inventory) as well as wiki
   reference data?
 - Later: automatic scheduled refreshes.
+- Later: a "support job" view on job pages (what a job gives as a sub-job at half your level).
+  Deferred by the owner on 2026-12-16; it belongs to a later improvement.
 - **Before any change that needs data HXIHelper doesn't currently extract from item pages:**
   only parsed results are stored, not the pages themselves, so such a change would mean
   downloading all ~6,100 item pages again (~17 hours). When that comes up, first raise the

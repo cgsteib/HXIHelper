@@ -223,14 +223,14 @@
   });
 
   // -------------------------------------- item details arriving shortly
-  const waiting = document.querySelector("[data-poll-key]");
+  const waiting = document.querySelector("[data-poll-url]");
   if (waiting) {
-    const key = waiting.dataset.pollKey;
+    const url = waiting.dataset.pollUrl;
     const check = () =>
-      fetch("/api/equipment/item/" + encodeURIComponent(key) + "/status").then((r) => r.json()).then((s) => {
-        if (s.has_details && !document.querySelector(".note-edit:focus")) location.reload();
-        else setTimeout(check, 3000);
+      fetch(url).then((r) => r.json()).then((s) => {
+        if (s.ready && !document.querySelector(".note-edit:focus")) location.reload();
+        else setTimeout(check, 5000);
       }).catch(() => setTimeout(check, 10000));
-    setTimeout(check, 3000);
+    setTimeout(check, 5000);
   }
 })();

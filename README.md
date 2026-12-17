@@ -12,6 +12,9 @@ you use it in your web browser. It collects game reference data from the
 - **Weapons / Armor:** stats, level, jobs and races for every item, and how to get it: crafted (linked
   to the recipe), sold by an NPC (price, NPC, zone and map grid), dropped by a mob (name, level, zone),
   or a quest or mission reward. Desynthesis results and HorizonXI-specific changes are included too.
+- **Jobs:** for every job, its abilities, traits and spells (with level, MP, casting time and element),
+  weapon skill ranks with links to the weapons it can use and each weapon type's weapon skills, the full
+  skill-cap table, merits with their point costs, and pet commands for Summoner, Beastmaster and Puppetmaster.
 - **Private notes** on any page, and your own **out-of-era** flag for any item. Both stay on your computer.
 - **Sortable tables:** click a column heading to sort by it, and click again to reverse the order.
 
@@ -28,10 +31,12 @@ you use it in your web browser. It collects game reference data from the
 ### The first download is slow, on purpose
 
 HXIHelper follows the wiki's request to wait **10 seconds between pages** and downloads one page at a time.
-- **Recipes and item lists:** about 10 minutes. After that, everything is browsable.
+- **Recipes, item lists and jobs:** about 15 minutes. After that, everything is browsable.
 - **Item details** (where to get each item, desynthesis…): about **17 hours** the first time, in the
   background while HXIHelper runs. If you quit, it carries on where it left off next time. Opening an
   item moves it to the front of the queue.
+- **Job explanations** (abilities, traits, spells): about **2.5 hours** the first time, also in the
+  background. Opening a job moves its pages to the front of the queue.
 - **Later updates** (the ⟳ Update button) only download pages that changed on the wiki since last time.
 
 ## Your data

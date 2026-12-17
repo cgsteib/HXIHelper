@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 
 from ...db import Database, set_meta
 from ...web.sorting import Sort, order_by
-from .parser import ItemDetails, ListItem, jobs_norm
+from .parser import ItemDetails, ListItem, WeaponSkill, jobs_norm
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS equip_items (
@@ -40,6 +40,18 @@ CREATE INDEX IF NOT EXISTS idx_ei_slot ON equip_items(slot, level);
 CREATE INDEX IF NOT EXISTS idx_ei_cat ON equip_items(category, level);
 CREATE INDEX IF NOT EXISTS idx_ei_name ON equip_items(name COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_ei_title ON equip_items(title);
+CREATE TABLE IF NOT EXISTS equip_weapon_skills (
+    category TEXT NOT NULL,       -- weapon-type category, e.g. Swords
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    title TEXT,
+    requirements TEXT,
+    description TEXT,
+    skillchain TEXT,              -- JSON list
+    modifiers TEXT,               -- JSON list
+    horizon TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_ews_cat ON equip_weapon_skills(category, position);
 CREATE TABLE IF NOT EXISTS equip_details (
     title TEXT PRIMARY KEY,
     data TEXT NOT NULL,           -- ItemDetails as JSON
@@ -118,8 +130,15 @@ class EquipmentStore:
         db.add_schema(SCHEMA)
 
     # ----------------------------------------------------------------- lists
-    def replace_list_items(self, items: list[ListItem]) -> int:
+    def replace_list_items(self, items: list[ListItem], weapon_skills: list[WeaponSkill] | None = None) -> int:
         def q(con):
+            if weapon_skills is not None:
+                con.execute("DELETE FROM equip_weapon_skills")
+                con.executemany(
+                    "INSERT INTO equip_weapon_skills VALUES (?,?,?,?,?,?,?,?,?)",
+                    [(w.category, i, w.name, w.title, w.requirements, w.description,
+                      json.dumps(w.skillchain), json.dumps(w.modifiers), w.horizon)
+                     for i, w in enumerate(weapon_skills)])
             con.execute("DELETE FROM equip_items")
             seen = set()
             for it in items:
@@ -247,3 +266,14 @@ class EquipmentStore:
         """(category, kind, count)"""
         return self.db.call(lambda con: [tuple(r) for r in con.execute(
             "SELECT category, kind, COUNT(*) FROM equip_items GROUP BY category, kind ORDER BY kind DESC, category")])
+
+    def weapon_skills(self, category: str) -> list[WeaponSkill]:
+        def q(con):
+            return [WeaponSkill(name=r["name"], category=r["category"], title=r["title"],
+                                requirements=r["requirements"] or "", description=r["description"] or "",
+                                skillchain=json.loads(r["skillchain"] or "[]"),
+                                modifiers=json.loads(r["modifiers"] or "[]"), horizon=r["horizon"] or "")
+                    for r in con.execute("SELECT * FROM equip_weapon_skills WHERE category = ? "
+                                         "ORDER BY position", (category,))]
+        return self.db.call(q)
+

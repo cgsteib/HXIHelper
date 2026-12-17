@@ -10,13 +10,19 @@ from aiohttp import web
 
 from ...jobs import JobPaused
 from ...userdata import item_key
-from ...wiki.client import BACKGROUND, LISTS, ON_DEMAND, DisallowedByRobots, WikiUnavailable
-from ...wiki.pages import revision_id
 from ...web.render import record_pages, render
 from ...web.sorting import parse_sort
+from ...wiki.client import (
+    BACKGROUND,
+    LISTS,
+    ON_DEMAND,
+    DisallowedByRobots,
+    WikiUnavailable,
+)
+from ...wiki.pages import revision_id
 from ..base import Module
 from . import ARMOR_SLOTS, JOBS, SLOTS, WEAPON_TYPES
-from .parser import ItemDetails, parse_item_page, parse_list_page
+from .parser import ItemDetails, parse_item_page, parse_list_page, parse_weapon_skills
 from .store import EquipmentStore
 
 log = logging.getLogger(__name__)
@@ -52,6 +58,7 @@ class EquipmentModule(Module):
 
     async def refresh_lists(self, job, sitemap) -> str:
         items = []
+        weapon_skills = []
         fetched = []
         missing = []
         for title in self.list_page_titles():
@@ -66,10 +73,12 @@ class EquipmentModule(Module):
                 # Leave the existing list untouched rather than save a partial one.
                 raise WikiUnavailable(f"{title}: HTTP {resp.status}")
             items.extend(await asyncio.to_thread(parse_list_page, resp.text, category))
+            if category in WEAPON_TYPES:
+                weapon_skills.extend(await asyncio.to_thread(parse_weapon_skills, resp.text, category))
             fetched.append((title, sitemap.get(title), revision_id(resp.text)))
         if not items:
             raise WikiUnavailable("No weapons or armor could be read from the wiki.")
-        count = await asyncio.to_thread(self.store.replace_list_items, items)
+        count = await asyncio.to_thread(self.store.replace_list_items, items, weapon_skills)
         await record_pages(self.ctx, fetched)
         msg = f"{count:,} weapons and armor"
         if missing:
@@ -149,7 +158,7 @@ class EquipmentModule(Module):
         async def run():
             try:
                 await self._fetch_and_store(title, ON_DEMAND)
-            except Exception:  # noqa: BLE001 - the page will just keep waiting
+            except Exception:
                 log.exception("On-demand fetch of %s failed", title)
             finally:
                 self._in_flight.pop(title, None)
@@ -157,6 +166,14 @@ class EquipmentModule(Module):
         self._in_flight[title] = asyncio.create_task(run())
 
     # ----------------------------------------------------- cross-module API
+    async def weapon_skills(self, category: str):
+        """Weapon skills for a weapon-type category such as "Swords" (used by Jobs)."""
+        return await asyncio.to_thread(self.store.weapon_skills, category)
+
+    def list_url(self, category: str | None = None, job: str | None = None) -> str:
+        params = {k: v for k, v in (("cat", category), ("job", job)) if v}
+        return "/equipment" + ("?" + urlencode(params) if params else "")
+
     async def item_url_for(self, name: str) -> str | None:
         if await asyncio.to_thread(self.store.has_item, name):
             return item_url(item_key(name))
@@ -255,7 +272,8 @@ class EquipmentModule(Module):
     async def item_status(self, request: web.Request):
         key = unquote(request.match_info["key"]).strip().lower()
         row = await asyncio.to_thread(self.store.get_item, key)
-        return web.json_response({"has_details": bool(row and row.has_details)})
+        ready = bool(row and row.has_details)
+        return web.json_response({"has_details": ready, "ready": ready})
 
     async def set_era(self, request: web.Request):
         key = unquote(request.match_info["key"]).strip().lower()

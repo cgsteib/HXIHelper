@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% macro pending(text='downloading…') %}<span class="muted small">{{ text }}</span>{% endmacro %}
+{% block content %}
+<p class="crumbs"><a href="/jobs">Jobs</a></p>
+<h1>{{ job.name }} <span class="muted">({{ abbr }})</span></h1>
+<p class="subtitle">
+  {% if job.expansion %}<span class="badge">{{ job.expansion }}</span>{% endif %}
+  {% if job.unlock %}<span class="badge">Unlock: {{ job.unlock }}</span>{% endif %}
+</p>
+
+<nav class="jump">
+  <a href="#abilities">Abilities</a> · <a href="#traits">Traits</a>
+  {% if job.spells or job.missing %} · <a href="#spells">Spells</a>{% endif %}
+  · <a href="#weapons">Weapons</a> · <a href="#skills">Skill ranks &amp; caps</a>
+  {% if job.merits %} · <a href="#merits">Merits</a>{% endif %}
+  {% if job.blood_pacts or job.familiars or job.maneuvers or job.automaton or job.pet_commands %} · <a href="#pet">Pet</a>{% endif %}
+</nav>
+
+{% if job.missing %}
+<div class="card waiting" data-poll-url="/api/job-pages/{{ abbr }}/status">
+  <p><strong>{{ job.missing }} explanation page{{ '' if job.missing == 1 else 's' }} for {{ job.name }} still downloading.</strong>
+    They've been moved to the front of the queue (one page every {{ delay }} seconds), and this page refreshes when they're done.</p>
+</div>
+{% endif %}
+
+{% if job.horizon %}
+<section class="card"><h2>Horizon changes</h2><p>{{ job.horizon|nl2br }}</p></section>
+{% endif %}
+
+<section class="card" id="abilities">
+  <h2>Job abilities</h2>
+  <table class="data compact client-sort" id="job-abilities">
+    <thead><tr><th class="c">Lv.</th><th>Ability</th><th>Explanation</th></tr></thead>
+    <tbody>
+    {% for a in job.abilities %}
+      <tr><td class="c">{{ a.level_text or a.level }}</td><td class="nowrap"><strong>{{ a.name }}</strong></td>
+        <td>{% if a.detail %}{{ a.detail.description }}{% if a.detail.notes %}<details class="more"><summary>More</summary>{{ a.detail.notes|nl2br }}</details>{% endif %}{% else %}{{ pending() }}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" id="traits">
+  <h2>Job traits</h2>
+  <table class="data compact client-sort" id="job-traits">
+    <thead><tr><th class="c">Lv.</th><th>Trait</th><th>Explanation</th></tr></thead>
+    <tbody>
+    {% for t in job.traits %}
+      <tr><td class="c">{{ t.level }}</td><td class="nowrap"><strong>{{ t.name }}</strong></td>
+        <td>{% if t.detail %}{{ t.detail.description }}{% else %}{{ pending() }}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if job.spells or job.missing %}
+<section class="card" id="spells">
+  <h2>Spells</h2>
+  {% if job.spells %}
+  <table class="data compact client-sort" id="job-spells">
+    <thead><tr><th class="c">Lv.</th><th>Spell</th><th>Type</th><th>MP</th><th>Cast</th><th>Element</th><th>Explanation</th></tr></thead>
+    <tbody>
+    {% for s in job.spells %}
+      <tr><td class="c">{{ s.level }}</td><td class="nowrap"><strong>{{ s.name }}</strong></td><td class="small">{{ s.magic_type }}</td>
+        <td class="nowrap small">{{ s.mp }}</td><td class="nowrap small">{{ s.cast_time }}</td>
+        <td><span class="crystal crystal-{{ (s.element or '')|lower }}">{{ s.element }}</span></td><td>{{ s.description }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Spells appear here as their pages download.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card" id="weapons">
+  <h2>Weapons</h2>
+  {% for w in weapons %}
+  <div class="weapon">
+    <h3>{{ w.skill }} <span class="badge">Rank {{ w.rank }}</span>
+      <span class="muted small">cap {{ w.cap37 }} at 37 · {{ w.cap75 }} at 75</span></h3>
+    {% if w.url %}<p><a href="{{ w.url }}">Show every {{ w.skill|lower }}{{ " weapon" if w.skill in ("Throwing", "Archery", "Marksmanship") else "" }} a {{ job.name }} can use →</a></p>{% endif %}
+    {% if w.weapon_skills %}
+    <table class="data compact client-sort" id="ws-{{ w.category|lower }}">
+      <thead><tr><th>Weapon skill</th><th>Requirements</th><th>Explanation</th><th>Skillchain</th><th>Modifiers</th></tr></thead>
+      <tbody>
+      {% for ws in w.weapon_skills %}
+        <tr><td class="nowrap"><strong>{{ ws.name }}</strong></td><td class="small">{{ ws.requirements }}</td>
+          <td>{{ ws.description }}{% if ws.horizon %}<details class="more"><summary>Horizon changes</summary>{{ ws.horizon|nl2br }}</details>{% endif %}</td>
+          <td class="small">{{ ws.skillchain|join(', ') }}</td><td class="small nowrap">{{ ws.modifiers|join(', ') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted small">No weapon skills listed yet; they come with the Weapons / Armor lists on the next Update.</p>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="muted">No weapon skills listed for this job.</p>
+  {% endfor %}
+</section>
+
+<section class="card" id="skills">
+  <h2>Skill ranks</h2>
+  <table class="data compact client-sort" id="skill-ranks">
+    <thead><tr><th>Skill</th><th>Type</th><th class="c">Rank</th><th class="c">Cap at 37</th><th class="c">Cap at 75</th></tr></thead>
+    <tbody>
+    {% for s in job.skills %}
+      <tr><td>{{ s.skill }}</td><td class="small">{{ {'melee': 'Weapon', 'ranged': 'Ranged weapon', 'defensive': 'Defensive', 'magic': 'Magic'}.get(s.group, s.group) }}</td>
+        <td class="c"><strong>{{ s.rank }}</strong></td><td class="c">{{ s.cap37 }}</td><td class="c">{{ s.cap75 }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if job.caps and job.caps.rows %}
+  <details class="caps">
+    <summary>Skill caps at every level</summary>
+    <div class="scroll-x">
+    <table class="data compact client-sort" id="skill-caps">
+      <thead><tr><th class="c">Level</th>{% for name in job.caps.skills %}<th class="c">{{ name }}{% if rank_of.get(name) %}<br><span class="muted small">{{ rank_of[name] }}</span>{% endif %}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in job.caps.rows %}
+        <tr>{% for v in row %}<td class="c">{% if loop.first %}<strong>{{ v }}</strong>{% else %}{{ v if v is not none else '' }}{% endif %}</td>{% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </details>
+  {% endif %}
+</section>
+
+{% if job.merits %}
+<section class="card" id="merits">
+  <h2>Merits</h2>
+  {% set costs = job.merit_costs %}
+  {% for group in ['1', '2'] %}
+    {% set rows = job.merits|selectattr('grp', 'equalto', group)|list %}
+    {% if rows %}
+    {% set c = costs[group] %}
+    <h3>Group {{ group }} <span class="muted small">— each upgrade costs {{ c|join(' / ') }} merit points (all {{ c|length }}: {{ c|sum }})</span></h3>
+    <table class="data compact client-sort" id="merits-{{ group }}">
+      <thead><tr><th>Merit</th><th>Description</th><th>Points per upgrade</th></tr></thead>
+      <tbody>
+      {% for m in rows %}
+        <tr><td class="nowrap"><strong>{{ m.name }}</strong></td><td>{{ m.description|nl2br }}</td><td class="nowrap">{{ c|join(' → ') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  {% endfor %}
+  <p class="muted small">Each merit can be upgraded up to {{ costs.max_per_item }} times, and each group allows up to {{ costs.max_per_group }} upgrades for this job. Job merits only apply at level 75.</p>
+</section>
+{% endif %}
+
+{% if job.blood_pacts or job.familiars or job.maneuvers or job.automaton or job.pet_commands %}
+<section class="card" id="pet">
+  <h2>Pet</h2>
+  {% if job.pet_commands %}
+  <h3>Pet commands</h3>
+  <table class="data compact client-sort" id="pet-commands">
+    <thead><tr><th class="c">Lv.</th><th>Command</th><th>Explanation</th></tr></thead>
+    <tbody>{% for p in job.pet_commands %}<tr><td class="c">{{ p.level if p.level is not none else '' }}</td><td class="nowrap"><strong>{{ p.name }}</strong></td><td>{{ p.description }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+
+  {% if job.blood_pacts %}
+  <h3>Blood Pacts</h3>
+  <p><label>Avatar <select id="bp-avatar"><option value="">All avatars</option>
+    {% for a in job.blood_pacts|map(attribute='avatar')|unique|sort %}<option>{{ a }}</option>{% endfor %}</select></label></p>
+  <table class="data compact client-sort" id="blood-pacts">
+    <thead><tr><th>Type</th><th class="c">Lv.</th><th>Blood Pact</th><th>Avatar</th><th class="c">MP</th><th>Element / damage</th><th>Effect / skillchain</th></tr></thead>
+    <tbody>{% for b in job.blood_pacts %}<tr data-avatar="{{ b.avatar }}"><td class="small">{{ b.kind }}</td><td class="c">{{ b.level }}</td><td class="nowrap"><strong>{{ b.name }}</strong></td><td>{{ b.avatar }}</td><td class="c">{{ b.mp }}</td><td class="small">{{ b.element }}</td><td>{{ b.effect }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+
+  {% if job.familiars %}
+  <h3>Familiars (jug pets)</h3>
+  <table class="data compact client-sort" id="familiars">
+    <thead><tr><th>Familiar</th><th>Jug</th><th>Family</th><th>Ready moves (charges)</th><th class="c">Available at</th><th class="c">Level cap</th><th>Time</th></tr></thead>
+    <tbody>{% for f in job.familiars %}<tr><td class="nowrap"><strong>{{ f.name }}</strong></td><td class="small">{{ f.jug }}</td><td class="small">{{ f.family }}</td>
+      <td class="small">{% for m in f.ready_moves %}{{ m }}<br>{% endfor %}</td><td class="c">{{ f.level_available }}</td><td class="c">{{ f.level_cap }}</td><td class="small nowrap">{{ f.time }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+
+  {% if job.automaton and not job.pet_commands %}
+  <h3>Automaton commands</h3>
+  <table class="data compact client-sort" id="automaton">
+    <thead><tr><th class="c">Lv.</th><th>Command</th><th>Explanation</th></tr></thead>
+    <tbody>{% for a in job.automaton %}<tr><td class="c">{{ a.level }}</td><td><strong>{{ a.name }}</strong></td><td>{{ a.effect }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+
+  {% if job.maneuvers %}
+  <h3>Maneuvers</h3>
+  <table class="data compact client-sort" id="maneuvers">
+    <thead><tr><th class="c">Lv.</th><th>Maneuver</th><th>Element</th><th>Associated stat</th></tr></thead>
+    <tbody>{% for m in job.maneuvers %}<tr><td class="c">{{ m.level }}</td><td><strong>{{ m.name }}</strong></td><td><span class="crystal crystal-{{ (m.element or '')|lower }}">{{ m.element }}</span></td><td>{{ m.stat }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Welcome to HXIHelper</h1>
-<p class="lead">Your offline companion for HorizonXI: crafting recipes, fishing, weapons and armor, all searchable on this computer.</p>
+<p class="lead">Your offline companion for HorizonXI: crafting recipes, fishing, weapons and armor, and jobs, all searchable on this computer.</p>
 
 {% if empty %}
 <section class="card first-run">
@@ -11,10 +11,12 @@
     <strong>slowly on purpose</strong>: one page every {{ delay }} seconds, as the wiki asks,
     so it never causes problems for the wiki.</p>
   <ol>
-    <li><strong>Recipes and item lists</strong> take about 10 minutes. After that you can browse everything.</li>
+    <li><strong>Recipes, item lists and jobs</strong> take about 15 minutes. After that you can browse everything.</li>
     <li><strong>Item details</strong> (where to get each item, desynthesis…) take about 17 hours the first time.
       They download in the background while HXIHelper is running, and carry on where they left off
       next time you start it. Opening an item moves it to the front of the queue.</li>
+    <li><strong>Job explanations</strong> (abilities, traits, spells) take about 2.5 hours the first time, also in the
+      background. Opening a job moves its pages to the front of the queue.</li>
   </ol>
   <p><button type="button" class="btn primary" data-action="update">Download data now</button></p>
 </section>
@@ -38,6 +40,12 @@
       items · details for {{ "{:,}".format(statuses.equipment.detailed) }} of {{ "{:,}".format(statuses.equipment.pages) }}
       {% if statuses.equipment.pending %}<br>{{ "{:,}".format(statuses.equipment.pending) }} pages waiting to download{% endif %}
     </p>
+  </a>
+  <a class="card tile" href="/jobs">
+    <h2>Jobs</h2>
+    <p class="big">{{ statuses.jobs.jobs }}</p>
+    <p class="muted">jobs with abilities, traits, spells, weapon skills, skill caps, merits and pets
+      {% if statuses.jobs.pending %}<br>{{ "{:,}".format(statuses.jobs.pending) }} explanation pages waiting to download{% endif %}</p>
   </a>
 </section>
 

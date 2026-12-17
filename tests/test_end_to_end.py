@@ -26,7 +26,26 @@ PAGES = {
     "/Bronze_Sword": "equipment/Bronze_Sword.html",
     "/Emperor_Hairpin": "equipment/Emperor_Hairpin.html",
     "/Conqueror": "equipment/Conqueror.html",
+    # Jobs (spec §5.4)
+    "/Warrior": "jobs/Warrior.html",
+    "/White_Mage": "jobs/White_Mage.html",
+    "/Berserk": "jobs/Berserk.html",
+    "/Double_Attack": "jobs/Double_Attack.html",
+    "/Ready": "jobs/Ready.html",
+    "/Cure": "jobs/Cure.html",
+    "/Category:White_Magic": "jobs/Category_White_Magic.html",
+    "/Category:Pet_Commands": "jobs/Category_Pet_Commands.html",
+    "/Blood_Pact": "jobs/Blood_Pact.html",
+    "/Category:Familiars": "jobs/Category_Familiars.html",
+    "/Maneuvers": "jobs/Maneuvers.html",
+    "/Automaton": "jobs/Automaton.html",
+    "/Category:Merit_Points": "jobs/Category_Merit_Points.html",
 }
+# Job list pages are re-read on every Update, like category pages.
+JOB_LISTS = ("/Category:", "/sitemap", "/robots", "/Warrior", "/White_Mage", "/Blood_Pact", "/Maneuvers",
+             "/Automaton") + tuple(f"/{t}" for t in ("Monk", "Black_Mage", "Red_Mage", "Thief", "Paladin",
+             "Dark_Knight", "Beastmaster", "Bard", "Ranger", "Samurai", "Ninja", "Dragoon", "Summoner",
+             "Blue_Mage", "Corsair", "Puppetmaster"))
 
 
 class FakeWiki:
@@ -91,6 +110,8 @@ def test_full_flow(tmp_path):
             assert "crafting recipes" in job.message and "weapons and armor" in job.message
             details = await wait_job(ctx, "equipment-details")
             assert details.state == "done", details.message
+            jd = await wait_job(ctx, "jobs-details")
+            assert jd.state == "done", jd.message
             item_hits = [h for h in fake.hits if not h.startswith(("/Category:", "/sitemap", "/robots"))]
             # Pages without a fixture 404 and are remembered, red links are never requested.
             assert "/Phantom_Blade" not in fake.hits
@@ -109,7 +130,8 @@ def test_full_flow(tmp_path):
             assert (await wait_job(ctx, "update")).state == "done"
             await asyncio.sleep(0.1)
             assert (await wait_job(ctx, "equipment-details")).state == "done"
-            refetched = [h for h in fake.hits if not h.startswith(("/Category:", "/sitemap", "/robots"))]
+            assert (await wait_job(ctx, "jobs-details")).state == "done"
+            refetched = [h for h in fake.hits if not h.startswith(JOB_LISTS)]
             assert refetched == ["/Emperor_Hairpin"]
 
             # ---- Pages
@@ -196,6 +218,33 @@ def test_full_flow(tmp_path):
             # ---- Cross-module links
             text = await (await client.get("/equipment/item/bronze%20sword")).text()
             assert "Craftable" in text
+
+            # ---- Jobs (spec §5.4)
+            text = await (await client.get("/jobs")).text()
+            assert 'href="/jobs/WAR"' in text and 'href="/jobs/WHM"' in text and 'data-key="job-list:all"' in text
+            text = await (await client.get("/jobs/war")).text()
+            assert "Warrior" in text and "Berserk" in text and "Double Attack" in text
+            assert "Mighty Strikes" in text
+            # explanations from the ability and trait pages
+            assert "attack" in text.lower()
+            # weapons: rank, link to Weapons / Armor filtered by type and job, weapon skills
+            assert 'href="/equipment?cat=Great_Axes&amp;job=WAR"' in text
+            assert "Fast Blade" in text and "Scission" in text and "STR: 20%" in text
+            assert "Skill caps at every level" in text and "A+" in text
+            assert "Merits" in text and "Berserk Recast" in text
+            text = await (await client.get("/jobs/WHM")).text()
+            assert "Cure" in text and "Healing Magic" in text and "Light" in text
+            assert '<td class="c">None</td>' not in text  # the spell level comes from the job
+            assert "Healing" in text and "A+" in text
+            text = await (await client.get("/jobs/BST")).text()
+            assert r.status == 200
+            r = await client.get("/jobs/XYZ")
+            assert r.status == 404
+            r = await client.get("/api/job-pages/WAR/status")
+            assert (await r.json())["ready"] is True
+            # The cap table links each skill column to its rank.
+            text = await (await client.get("/")).text()
+            assert 'href="/jobs"' in text
 
             # ---- Local-only protections
             r = await client.put("/api/notes", json={"key": "x", "body": "y"})
