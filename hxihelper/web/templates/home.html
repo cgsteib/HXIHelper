@@ -47,6 +47,12 @@
     <p class="muted">jobs with abilities, traits, spells, weapon skills, skill caps, merits and pets
       {% if statuses.jobs.pending %}<br>{{ "{:,}".format(statuses.jobs.pending) }} explanation pages waiting to download{% endif %}</p>
   </a>
+  <a class="card tile" href="/profile">
+    <h2>Profile</h2>
+    <p class="big">{{ statuses.profiles.characters }}</p>
+    <p class="muted">character{{ '' if statuses.profiles.characters == 1 else 's' }} with jobs, merits, gear and
+      {{ statuses.profiles.gearsets }} gearset{{ '' if statuses.profiles.gearsets == 1 else 's' }}</p>
+  </a>
 </section>
 
 <section class="card">

@@ -107,10 +107,11 @@
 
 <section class="card" id="skills">
   <h2>Skill ranks</h2>
+  <p class="muted small">Weapon skill ranks are in the Weapons panel above.</p>
   <table class="data compact client-sort" id="skill-ranks">
     <thead><tr><th>Skill</th><th>Type</th><th class="c">Rank</th><th class="c">Cap at 37</th><th class="c">Cap at 75</th></tr></thead>
     <tbody>
-    {% for s in job.skills %}
+    {% for s in job.skills if s.group not in ('melee', 'ranged') %}
       <tr><td>{{ s.skill }}</td><td class="small">{{ {'melee': 'Weapon', 'ranged': 'Ranged weapon', 'defensive': 'Defensive', 'magic': 'Magic'}.get(s.group, s.group) }}</td>
         <td class="c"><strong>{{ s.rank }}</strong></td><td class="c">{{ s.cap37 }}</td><td class="c">{{ s.cap75 }}</td></tr>
     {% endfor %}

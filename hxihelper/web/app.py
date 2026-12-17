@@ -17,6 +17,7 @@ from ..modules.crafting.module import CraftingModule
 from ..modules.equipment.module import EquipmentModule
 from ..modules.fishing.module import FishingModule
 from ..modules.jobs.module import JobsModule
+from ..modules.profiles.module import ProfilesModule
 from ..refresh import start_update
 from ..updates import update_loop
 from ..userdata import UserData
@@ -27,7 +28,7 @@ UPDATE_TASK_KEY = web.AppKey("update_task", asyncio.Task)
 
 log = logging.getLogger(__name__)
 
-MODULES = [CraftingModule, FishingModule, EquipmentModule, JobsModule]
+MODULES = [CraftingModule, FishingModule, EquipmentModule, JobsModule, ProfilesModule]
 
 
 def build_context(paths: AppPaths, settings: Settings, wiki_base: str = WIKI_BASE,
@@ -71,7 +72,9 @@ async def home(request: web.Request):
         statuses[m.id] = await m.status()
     meta = await ctx.wiki_db.run(lambda con: {
         "last_update": get_meta(con, "last_update")})
-    empty = all(not any(v for k, v in s.items() if k != "pending") for s in statuses.values())
+    # "Nothing downloaded yet" looks only at wiki data, not the user's own profiles.
+    empty = all(not any(v for k, v in s.items() if k != "pending")
+                for mid, s in statuses.items() if mid != "profiles")
     return await render(request, "home.html", {
         "statuses": statuses, "last_update": meta["last_update"], "empty": empty,
         "delay": int(ctx.client.delay),

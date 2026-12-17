@@ -25,6 +25,19 @@
 </div>
 {% endif %}
 
+<form class="card inline-form have-this" id="i-have-this" data-key="{{ row.key }}">
+  {% if characters %}
+  <strong>I have this</strong>
+  <label>Character <select name="cid">{% for c in characters %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+  <label>How many <input type="number" name="qty" min="0" max="99" value="1"></label>
+  <button type="submit" class="btn">Save</button>
+  <span class="muted small">{% if owners %}Owned by {% for o in owners %}<a href="/profile/{{ o.id }}#gear">{{ o.name }}</a>{% if o.qty > 1 %} ×{{ o.qty }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}. Set 0 to remove.{% else %}None of your characters has this yet.{% endif %}</span>
+  {% else %}
+  <span class="muted small">To record that you own this, first <a href="/profile">create a character</a>.</span>
+  {% endif %}
+  <span class="flash" role="alert" hidden></span>
+</form>
+
 <div class="cols">
   <section class="card">
     <h2>Statistics</h2>
@@ -115,3 +128,4 @@
   {% if d and d._fetched_at %} · <span class="muted">details downloaded {{ d._fetched_at[:10] }}</span>{% endif %}
 </p>
 {% endblock %}
+{% block scripts %}<script src="/static/profiles.js?v={{ version }}"></script>{% endblock %}

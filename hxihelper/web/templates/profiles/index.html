@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Profile</h1>
+<p class="muted">Your characters: their jobs and levels, merits, the gear they own, and gearsets built from it.
+  Everything here stays on this computer and is never changed by an Update.</p>
+
+<form class="card inline-form" id="new-character">
+  <label>New character <input type="text" name="name" maxlength="40" placeholder="Character name" required></label>
+  <button type="submit" class="btn primary">Create</button>
+  <span class="form-error" role="alert"></span>
+</form>
+
+{% if characters %}
+<div class="char-grid">
+  {% for c in characters %}
+  <a class="card tile char-tile" href="/profile/{{ c.id }}">
+    {% if c.top_job and c.top_level > 1 %}<img class="char-icon" src="/jobs/icon/{{ c.top_job }}" alt="" onerror="this.remove()">{% endif %}
+    <span class="char-name">{{ c.name }}</span>
+    <span class="muted small">{{ c.jobs }} job{{ '' if c.jobs == 1 else 's' }}{% if c.top_level and c.top_level > 1 %} · highest {{ c.top_job }} {{ c.top_level }}{% endif %}</span>
+    <span class="muted small">{{ c.gear_count }} piece{{ '' if c.gear_count == 1 else 's' }} of gear · {{ c.gearsets }} gearset{{ '' if c.gearsets == 1 else 's' }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p>No characters yet. Type a name above and click <strong>Create</strong>; the six starting jobs
+  (WAR, MNK, WHM, BLM, RDM, THF) are added at level 1.</p></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="/static/profiles.js?v={{ version }}"></script>{% endblock %}

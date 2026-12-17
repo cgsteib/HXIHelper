@@ -1,0 +1,470 @@
+"""Profiles: characters, their jobs, merits, owned gear and gearsets (spec §5.5).
+
+Everything a character holds lives in user.db. Item, job and merit facts come
+from the Weapons / Armor and Jobs modules through their lookups.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+
+from aiohttp import web
+
+from ...web.render import render
+from ..base import Module
+from . import (
+    DUAL_WIELD,
+    GEAR_SLOTS,
+    ITEM_SLOTS,
+    MAX_LEVEL,
+    MIN_LEVEL,
+    ONE_HANDED,
+    SLOT_ITEM,
+    SLOT_LABEL,
+    TWO_HANDED,
+)
+from .store import ProfilesStore
+
+log = logging.getLogger(__name__)
+
+NAME_MAX = 40
+QTY_MAX = 99
+
+
+def _bad(message: str) -> web.HTTPBadRequest:
+    return web.HTTPBadRequest(text=message)
+
+
+def _name(value) -> str:
+    name = " ".join(str(value or "").split())
+    if not name:
+        raise _bad("Please enter a name.")
+    if len(name) > NAME_MAX:
+        raise _bad(f"Names can be at most {NAME_MAX} characters.")
+    return name
+
+
+def _int(value, lo: int, hi: int, what: str) -> int:
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        raise _bad(f"{what} must be a whole number from {lo} to {hi}.") from None
+    if not lo <= n <= hi:
+        raise _bad(f"{what} must be from {lo} to {hi}.")
+    return n
+
+
+def usable_by(row, job: str) -> bool | None:
+    """True/False from the item's job list; None when the wiki lists no jobs."""
+    jobs = (row.jobs or "").upper()
+    if not jobs.strip():
+        return None
+    if "ALL JOBS" in jobs:
+        return True
+    return job in jobs.replace("/", " ").split()
+
+
+class ProfilesModule(Module):
+    id = "profiles"
+    title = "Profile"
+    nav_path = "/profile"
+
+    def __init__(self, ctx):
+        super().__init__(ctx)
+        self.store = ProfilesStore(ctx.user_db)
+
+    async def status(self) -> dict:
+        return await asyncio.to_thread(self.store.counts)
+
+    # ----------------------------------------------------- shared lookups
+    @property
+    def _jobs(self):
+        return self.ctx.module("jobs")
+
+    @property
+    def _equipment(self):
+        return self.ctx.module("equipment")
+
+    def job_names(self) -> list[tuple[str, str]]:
+        return self._jobs.job_list() if self._jobs else []
+
+    async def _character(self, request: web.Request) -> dict:
+        try:
+            cid = int(request.match_info["cid"])
+        except ValueError:
+            raise web.HTTPNotFound() from None
+        char = await asyncio.to_thread(self.store.get, cid)
+        if char is None:
+            raise web.HTTPNotFound(text="No such character.")
+        return char
+
+    async def _gearset(self, request: web.Request) -> tuple[dict, dict]:
+        try:
+            gid = int(request.match_info["gid"])
+        except ValueError:
+            raise web.HTTPNotFound() from None
+        gs = await asyncio.to_thread(self.store.gearset, gid)
+        if gs is None:
+            raise web.HTTPNotFound(text="No such gearset.")
+        char = await asyncio.to_thread(self.store.get, gs["char_id"])
+        return char, gs
+
+    # API for the Weapons / Armor item page ("I have this").
+    async def owners(self, key: str) -> list[dict]:
+        return await asyncio.to_thread(self.store.owners, key)
+
+    async def characters(self) -> list[dict]:
+        return await asyncio.to_thread(self.store.characters)
+
+    # -------------------------------------------------------------- merits
+    async def _merit_view(self, char: dict) -> dict:
+        jobs_mod = self._jobs
+        rules = await jobs_mod.merit_rules() if jobs_mod else {"job": {}, "general": []}
+        spent = 0
+        general = []
+        for cat in rules["general"]:
+            items = []
+            for it in cat["items"]:
+                n = char["merits"].get(("general", it["name"]), 0)
+                cost = sum(cat["costs"][:n])
+                spent += cost
+                items.append({**it, "count": n, "cost": cost,
+                              "next": cat["costs"][n] if n < min(cat["max_per_item"], len(cat["costs"])) else None})
+            total = sum(i["count"] for i in items)
+            general.append({**cat, "items": items, "total": total})
+        job_rules = rules["job"]
+        job_sections = []
+        for abbr, name in self.job_names():
+            info = char["jobs"].get(abbr)
+            if info is None:
+                continue
+            merits = await jobs_mod.job_merits(abbr)
+            groups = []
+            for grp in ("1", "2"):
+                costs = job_rules.get(grp) or []
+                rows = []
+                for m in merits:
+                    if m["grp"] != grp:
+                        continue
+                    n = char["merits"].get((abbr, m["name"]), 0)
+                    cost = sum(costs[:n])
+                    spent += cost
+                    rows.append({**m, "count": n, "cost": cost,
+                                 "next": costs[n] if n < min(job_rules.get("max_per_item", 5), len(costs)) else None})
+                if rows:
+                    groups.append({"grp": grp, "costs": costs, "rows": rows,
+                                   "total": sum(r["count"] for r in rows)})
+            job_sections.append({"abbr": abbr, "name": name, "unlocked": info["reached_75"],
+                                 "level": info["level"], "groups": groups})
+        return {"general": general, "jobs": job_sections, "rules": job_rules, "spent": spent,
+                "loaded": bool(rules["general"])}
+
+    async def _check_merit(self, char: dict, scope: str, name: str, count: int) -> None:
+        rules = await self._jobs.merit_rules()
+        if scope == "general":
+            cat = next((c for c in rules["general"] if any(i["name"] == name for i in c["items"])), None)
+            if cat is None:
+                raise _bad("Unknown merit. Click Update to download the merit list.")
+            limit = min(cat["max_per_item"], len(cat["costs"]))
+            if count > limit:
+                raise _bad(f"{name} can be raised at most {limit} times.")
+            others = sum(char["merits"].get(("general", i["name"]), 0) for i in cat["items"] if i["name"] != name)
+            if others + count > cat["max_total"]:
+                raise _bad(f"{cat['name']} allows {cat['max_total']} upgrades in total "
+                           f"({others} already used by other {cat['name'].lower()}).")
+            return
+        info = char["jobs"].get(scope)
+        if info is None:
+            raise _bad("This character doesn't have that job.")
+        if not info["reached_75"]:
+            raise _bad("Job merits open once the job has reached level 75.")
+        merits = await self._jobs.job_merits(scope)
+        merit = next((m for m in merits if m["name"] == name), None)
+        if merit is None:
+            raise _bad("Unknown merit for this job.")
+        job_rules = rules["job"]
+        limit = min(job_rules.get("max_per_item", 5), len(job_rules.get(merit["grp"]) or []))
+        if count > limit:
+            raise _bad(f"{name} can be raised at most {limit} times.")
+        group_max = job_rules.get("max_per_group", 10)
+        others = sum(char["merits"].get((scope, m["name"]), 0) for m in merits
+                     if m["grp"] == merit["grp"] and m["name"] != name)
+        if others + count > group_max:
+            raise _bad(f"Group {merit['grp']} allows {group_max} upgrades per job ({others} already used).")
+
+    # ------------------------------------------------------------ gearsets
+    async def _slot_view(self, char: dict, gs: dict) -> list[dict]:
+        """Each gearset slot with its item and anything wrong with it."""
+        equipment = self._equipment
+        rows = await equipment.items_by_keys(list(gs["slots"].values())) if equipment else {}
+        job, level = gs["abbr"], char["jobs"].get(gs["abbr"], {}).get("level", MIN_LEVEL)
+        uses: dict[str, int] = {}
+        for key in gs["slots"].values():
+            uses[key] = uses.get(key, 0) + 1
+        main = rows.get(gs["slots"].get("main", ""))
+        out = []
+        for sid, label, item_slot in GEAR_SLOTS:
+            key = gs["slots"].get(sid)
+            row = rows.get(key) if key else None
+            problems = []
+            if key:
+                if row is None:
+                    problems.append("No longer in the Weapons / Armor lists.")
+                else:
+                    if usable_by(row, job) is False:
+                        problems.append(f"{job} can't equip this.")
+                    if row.level and row.level > level:
+                        problems.append(f"Needs level {row.level} ({job} is {level}).")
+                    if sid == "sub" and main is not None and main.weapon_type in TWO_HANDED:
+                        problems.append("Can't be used with a two-handed weapon in Main.")
+                    if sid == "sub" and (row.slot or "").lower() == "main" and level < DUAL_WIELD.get(job, MAX_LEVEL + 1):
+                        problems.append(f"A weapon in Sub needs Dual Wield, which {job} doesn't have at level {level}.")
+                owned = char["items"].get(key, 0)
+                if owned == 0:
+                    problems.append("Not in this character's gear any more.")
+                elif uses.get(key, 0) > owned:
+                    problems.append(f"Used in {uses[key]} slots but you have {owned}.")
+            out.append({"id": sid, "label": label, "item_slot": item_slot, "key": key, "row": row,
+                        "problems": problems})
+        return out
+
+    async def _candidates(self, char: dict, gs: dict, slot: str, text: str, show_all: bool) -> dict:
+        """Owned items that can go in a gearset slot."""
+        equipment = self._equipment
+        job, level = gs["abbr"], char["jobs"].get(gs["abbr"], {}).get("level", MIN_LEVEL)
+        owned = char["items"]
+        note = ""
+        weapon_types = None
+        if slot == "sub":
+            main_key = gs["slots"].get("main")
+            main = (await equipment.items_by_keys([main_key])).get(main_key) if main_key else None
+            if main is not None and main.weapon_type in TWO_HANDED and not show_all:
+                return {"items": [], "note": f"{main.name} is two-handed, so nothing can go in Sub."}
+            if show_all or level >= DUAL_WIELD.get(job, MAX_LEVEL + 1):
+                weapon_types = ONE_HANDED
+                note = "" if show_all else f"Dual Wield lets {job} hold a one-handed weapon in Sub."
+        show_ooe = await self.ctx.user.show_out_of_era()
+        rows = await equipment.slot_items(
+            [SLOT_ITEM[slot]], text=text, job=None if show_all else job, max_level=None if show_all else level,
+            keys=list(owned), weapon_types=weapon_types, show_out_of_era=show_ooe or show_all, limit=300)
+        used_elsewhere: dict[str, list[str]] = {}
+        for sid, key in gs["slots"].items():
+            if sid != slot:
+                used_elsewhere.setdefault(key, []).append(SLOT_LABEL[sid])
+        items = []
+        for r in rows:
+            elsewhere = used_elsewhere.get(r.key, [])
+            items.append({
+                "key": r.key, "name": r.name, "level": r.level, "jobs": r.jobs, "type": r.type_label,
+                "qty": owned.get(r.key, 0), "elsewhere": elsewhere,
+                "available": owned.get(r.key, 0) - len(elsewhere) > 0,
+                "current": gs["slots"].get(slot) == r.key,
+                "usable": usable_by(r, job) is not False and not (r.level and r.level > level),
+                "jobs_unknown": usable_by(r, job) is None,
+            })
+        if not items and not note:
+            note = ("You don't own anything for this slot yet. Add gear on the character's page."
+                    if not show_all else "Nothing owned for this slot matches.")
+        return {"items": items, "note": note}
+
+    # --------------------------------------------------------------- pages
+    def routes(self):
+        return [
+            web.get("/profile", self.index),
+            web.get("/profile/{cid}", self.character_page),
+            web.get("/profile/{cid}/gearset/{gid}", self.gearset_page),
+            web.post("/api/profiles", self.api_create),
+            web.patch("/api/profiles/{cid}", self.api_rename),
+            web.delete("/api/profiles/{cid}", self.api_delete),
+            web.put("/api/profiles/{cid}/jobs/{abbr}", self.api_set_job),
+            web.delete("/api/profiles/{cid}/jobs/{abbr}", self.api_remove_job),
+            web.put("/api/profiles/{cid}/merits", self.api_set_merit),
+            web.put("/api/profiles/{cid}/items", self.api_set_item),
+            web.get("/api/profiles/{cid}/gear-search", self.api_gear_search),
+            web.post("/api/profiles/{cid}/gearsets", self.api_create_gearset),
+            web.patch("/api/gearsets/{gid}", self.api_rename_gearset),
+            web.delete("/api/gearsets/{gid}", self.api_delete_gearset),
+            web.put("/api/gearsets/{gid}/slots/{slot}", self.api_set_slot),
+            web.get("/api/gearsets/{gid}/candidates/{slot}", self.api_candidates),
+        ]
+
+    async def index(self, request: web.Request):
+        characters = await asyncio.to_thread(self.store.characters)
+        return await render(request, "profiles/index.html", {"characters": characters},
+                            note_key="profile-list:all", note_title="Profiles", page_title="Profile")
+
+    async def _not_found(self, request: web.Request, what: str):
+        return await render(request, "not_found.html", {
+            "what": what, "hint": "It may have been deleted. Your characters are listed on the Profile tab."},
+            page_title="Not found", status=404)
+
+    async def character_page(self, request: web.Request):
+        try:
+            char = await self._character(request)
+        except web.HTTPNotFound:
+            return await self._not_found(request, "character")
+        names = dict(self.job_names())
+        jobs = [{"abbr": a, "name": n, **char["jobs"][a]} for a, n in self.job_names() if a in char["jobs"]]
+        missing_jobs = [(a, n) for a, n in self.job_names() if a not in char["jobs"]]
+        merits = await self._merit_view(char)
+        equipment = self._equipment
+        rows = await equipment.items_by_keys(list(char["items"])) if equipment else {}
+        gear = {s: [] for s in ITEM_SLOTS}
+        unknown = []
+        for key, qty in char["items"].items():
+            row = rows.get(key)
+            if row is None:
+                unknown.append({"key": key, "qty": qty})
+                continue
+            slot = next((s for s in ITEM_SLOTS if s.lower() == (row.slot or "").lower()), None)
+            (gear[slot] if slot else unknown).append({"key": key, "qty": qty, "row": row})
+        for items in gear.values():
+            items.sort(key=lambda g: (-(g["row"].level or 0), g["row"].name.lower()))
+        gearsets = {}
+        for g in char["gearsets"]:
+            gearsets.setdefault(g["abbr"], []).append(g)
+        icons = {a: f"/jobs/icon/{a}" for a in names}
+        return await render(request, "profiles/character.html", {
+            "char": char, "jobs": jobs, "missing_jobs": missing_jobs, "merits": merits, "gear": gear,
+            "unknown_gear": unknown, "item_slots": ITEM_SLOTS, "gearsets": gearsets, "job_names": names,
+            "icons": icons, "min_level": MIN_LEVEL, "max_level": MAX_LEVEL,
+            "item_count": sum(char["items"].values()),
+        }, note_key=f"profile:{char['id']}", note_title=f"Character: {char['name']}", page_title=char["name"])
+
+    async def gearset_page(self, request: web.Request):
+        try:
+            char, gs = await self._gearset(request)
+        except web.HTTPNotFound:
+            return await self._not_found(request, "gearset")
+        if char is None or str(char["id"]) != request.match_info["cid"]:
+            return await self._not_found(request, "gearset")
+        slots = await self._slot_view(char, gs)
+        job_name = dict(self.job_names()).get(gs["abbr"], gs["abbr"])
+        return await render(request, "profiles/gearset.html", {
+            "char": char, "gs": gs, "slots": slots, "job_name": job_name,
+            "level": char["jobs"].get(gs["abbr"], {}).get("level"),
+            "rows": [slots[i:i + 4] for i in range(0, len(slots), 4)],
+        }, note_key=f"gearset:{gs['id']}", note_title=f"Gearset: {gs['name']} ({char['name']}, {gs['abbr']})",
+            page_title=f"{gs['name']} · {char['name']}")
+
+    # ----------------------------------------------------------------- API
+    async def api_create(self, request: web.Request):
+        body = await request.json()
+        cid = await asyncio.to_thread(self.store.create, _name(body.get("name")))
+        return web.json_response({"id": cid, "url": f"/profile/{cid}"})
+
+    async def api_rename(self, request: web.Request):
+        char = await self._character(request)
+        body = await request.json()
+        await asyncio.to_thread(self.store.rename, char["id"], _name(body.get("name")))
+        return web.json_response({"ok": True})
+
+    async def api_delete(self, request: web.Request):
+        char = await self._character(request)
+        await asyncio.to_thread(self.store.delete, char["id"])
+        return web.json_response({"ok": True, "url": "/profile"})
+
+    def _abbr(self, request: web.Request) -> str:
+        abbr = request.match_info.get("abbr", "").upper()
+        if abbr not in dict(self.job_names()):
+            raise _bad("Unknown job.")
+        return abbr
+
+    async def api_set_job(self, request: web.Request):
+        char = await self._character(request)
+        abbr = self._abbr(request)
+        body = await request.json()
+        level = _int(body.get("level"), MIN_LEVEL, MAX_LEVEL, "Level")
+        reached = body.get("reached_75")
+        result = await asyncio.to_thread(self.store.set_job, char["id"], abbr, level,
+                                         None if reached is None else bool(reached))
+        return web.json_response({"ok": True, **result})
+
+    async def api_remove_job(self, request: web.Request):
+        char = await self._character(request)
+        await asyncio.to_thread(self.store.remove_job, char["id"], self._abbr(request))
+        return web.json_response({"ok": True})
+
+    async def api_set_merit(self, request: web.Request):
+        char = await self._character(request)
+        body = await request.json()
+        scope = str(body.get("scope", ""))
+        scope = "general" if scope == "general" else scope.upper()
+        name = str(body.get("name", ""))[:200]
+        count = _int(body.get("count"), 0, 99, "Upgrades")
+        await self._check_merit(char, scope, name, count)
+        await asyncio.to_thread(self.store.set_merit, char["id"], scope, name, count)
+        return web.json_response({"ok": True})
+
+    async def api_set_item(self, request: web.Request):
+        char = await self._character(request)
+        body = await request.json()
+        key = str(body.get("key", "")).strip().lower()[:200]
+        qty = _int(body.get("qty"), 0, QTY_MAX, "Quantity")
+        if qty and not (await self._equipment.items_by_keys([key])):
+            raise _bad("That item isn't in the Weapons / Armor lists.")
+        await asyncio.to_thread(self.store.set_item, char["id"], key, qty)
+        uses = await asyncio.to_thread(self.store.item_uses, char["id"], key) if qty == 0 else []
+        return web.json_response({"ok": True, "gearsets": uses})
+
+    async def api_gear_search(self, request: web.Request):
+        """Every item for an item slot (any job), to add to the character's gear."""
+        char = await self._character(request)
+        slot = request.query.get("slot", "")
+        if slot not in ITEM_SLOTS:
+            raise _bad("Unknown slot.")
+        text = request.query.get("q", "").strip()[:100]
+        show_ooe = await self.ctx.user.show_out_of_era()
+        rows = await self._equipment.slot_items([slot], text=text, show_out_of_era=show_ooe, limit=60)
+        return web.json_response({"items": [
+            {"key": r.key, "name": r.name, "level": r.level, "jobs": r.jobs, "type": r.type_label,
+             "owned": char["items"].get(r.key, 0)} for r in rows]})
+
+    async def api_create_gearset(self, request: web.Request):
+        char = await self._character(request)
+        body = await request.json()
+        abbr = str(body.get("abbr", "")).upper()
+        if abbr not in char["jobs"]:
+            raise _bad("Pick one of this character's jobs.")
+        gid = await asyncio.to_thread(self.store.create_gearset, char["id"], abbr, _name(body.get("name")))
+        return web.json_response({"id": gid, "url": f"/profile/{char['id']}/gearset/{gid}"})
+
+    async def api_rename_gearset(self, request: web.Request):
+        _, gs = await self._gearset(request)
+        body = await request.json()
+        await asyncio.to_thread(self.store.rename_gearset, gs["id"], _name(body.get("name")))
+        return web.json_response({"ok": True})
+
+    async def api_delete_gearset(self, request: web.Request):
+        char, gs = await self._gearset(request)
+        await asyncio.to_thread(self.store.delete_gearset, gs["id"])
+        return web.json_response({"ok": True, "url": f"/profile/{char['id']}#gearsets"})
+
+    async def api_set_slot(self, request: web.Request):
+        char, gs = await self._gearset(request)
+        slot = request.match_info["slot"]
+        if slot not in SLOT_LABEL:
+            raise _bad("Unknown slot.")
+        body = await request.json()
+        key = (body.get("key") or "").strip().lower() or None
+        if key:
+            if char["items"].get(key, 0) <= 0:
+                raise _bad("Only gear this character owns can go in a gearset.")
+            row = (await self._equipment.items_by_keys([key])).get(key)
+            if row is None or (row.slot or "").lower() != SLOT_ITEM[slot].lower() and not (
+                    slot == "sub" and (row.slot or "").lower() == "main" and row.weapon_type in ONE_HANDED):
+                raise _bad(f"That item doesn't go in {SLOT_LABEL[slot]}.")
+            used = sum(1 for s, k in gs["slots"].items() if k == key and s != slot)
+            if used >= char["items"][key]:
+                raise _bad(f"You have {char['items'][key]} of {row.name}, and it's already used in this gearset.")
+        await asyncio.to_thread(self.store.set_slot, gs["id"], slot, key)
+        return web.json_response({"ok": True})
+
+    async def api_candidates(self, request: web.Request):
+        char, gs = await self._gearset(request)
+        slot = request.match_info["slot"]
+        if slot not in SLOT_LABEL:
+            raise _bad("Unknown slot.")
+        text = request.query.get("q", "").strip()[:100]
+        return web.json_response(await self._candidates(char, gs, slot, text, request.query.get("all") == "1"))

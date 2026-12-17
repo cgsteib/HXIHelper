@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% macro stepper(scope, name, count, max_count, category_full) %}
+<span class="stepper" data-scope="{{ scope }}" data-name="{{ name }}" data-count="{{ count }}">
+  <button type="button" class="step" data-delta="-1" {% if count <= 0 %}disabled{% endif %} aria-label="Lower {{ name }}">−</button>
+  <span class="step-count">{{ count }}</span>
+  <button type="button" class="step" data-delta="1" {% if count >= max_count or category_full %}disabled{% endif %} aria-label="Raise {{ name }}">+</button>
+</span>
+{% endmacro %}
+{% block content %}
+<div id="profile" data-cid="{{ char.id }}">
+<p class="crumbs"><a href="/profile">Profile</a></p>
+<div class="title-row">
+  <h1>{{ char.name }}</h1>
+  <button type="button" class="btn small" data-action="rename-character" data-name="{{ char.name }}">Rename</button>
+  <button type="button" class="btn small danger" data-action="delete-character" data-name="{{ char.name }}">Delete</button>
+</div>
+<p class="flash" role="alert" hidden></p>
+
+<nav class="jump"><a href="#jobs">Jobs</a> · <a href="#merits">Merits</a> · <a href="#gear">Gear</a> · <a href="#gearsets">Gearsets</a></nav>
+
+<section class="card" id="jobs">
+  <h2>Jobs</h2>
+  <table class="data compact">
+    <thead><tr><th></th><th>Job</th><th class="c">Level</th><th class="c" title="Job merits open once a job has reached 75">Reached 75</th><th></th></tr></thead>
+    <tbody>
+    {% for j in jobs %}
+      <tr data-abbr="{{ j.abbr }}">
+        <td class="icon-cell"><img class="job-icon-tiny" src="{{ icons[j.abbr] }}" alt="" onerror="this.remove()"></td>
+        <td><a href="/jobs/{{ j.abbr }}">{{ j.name }}</a> <span class="muted small">{{ j.abbr }}</span></td>
+        <td class="c"><input type="number" class="level-input" min="{{ min_level }}" max="{{ max_level }}" value="{{ j.level }}" aria-label="{{ j.name }} level"></td>
+        <td class="c"><input type="checkbox" class="reached-input" {% if j.reached_75 %}checked{% endif %} {% if j.level >= max_level %}disabled title="Level 75"{% endif %} aria-label="{{ j.name }} has reached 75"></td>
+        <td class="r"><button type="button" class="link-btn" data-action="remove-job" data-name="{{ j.name }}">Remove</button></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if missing_jobs %}
+  <form class="inline-form" id="add-job">
+    <label>Add a job <select name="abbr">{% for a, n in missing_jobs %}<option value="{{ a }}">{{ n }} ({{ a }})</option>{% endfor %}</select></label>
+    <label>Level <input type="number" name="level" min="{{ min_level }}" max="{{ max_level }}" value="1" required></label>
+    <button type="submit" class="btn">Add</button>
+  </form>
+  {% endif %}
+  <p class="muted small">Levels go from {{ min_level }} to {{ max_level }}. Setting a job to 75 marks it as having reached 75; that stays
+    marked if the level later drops, and you can tick it yourself for a job that got there before.</p>
+</section>
+
+<section class="card" id="merits">
+  <h2>Merits <span class="muted small">— {{ merits.spent }} merit point{{ '' if merits.spent == 1 else 's' }} spent</span></h2>
+  {% if not merits.loaded %}
+  <p class="muted">The general merit list comes from the wiki. Click <strong>⟳ Update</strong> to download it.</p>
+  {% endif %}
+  {% for cat in merits.general %}
+  <details class="merit-cat" {% if cat.total %}open{% endif %}>
+    <summary><strong>{{ cat.name }}</strong>
+      <span class="badge">{{ cat.total }} / {{ cat.max_total }} upgrades</span>
+      <span class="muted small">costs {{ cat.costs|join(' → ') }}, up to {{ cat.max_per_item }} per merit</span></summary>
+    {% for n in cat.notes %}<p class="muted small">{{ n }}</p>{% endfor %}
+    <table class="data compact merits">
+      <thead><tr><th>Merit</th><th>Effect</th><th class="c">Upgrades</th><th class="c">Points spent</th></tr></thead>
+      <tbody>
+      {% for m in cat['items'] %}
+        <tr><td>{{ m.name }}</td><td class="small">{{ m.effect }}</td>
+          <td class="c nowrap">{{ stepper('general', m.name, m.count, cat.max_per_item, cat.total >= cat.max_total) }}</td>
+          <td class="c">{{ m.cost or '' }}{% if m.next is not none and cat.total < cat.max_total %} <span class="muted small">(next {{ m.next }})</span>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endfor %}
+
+  <h3>Job merits</h3>
+  {% for js in merits.jobs %}
+  <details class="merit-cat" {% if js.unlocked and js.groups|selectattr('total')|list %}open{% endif %}>
+    <summary><strong>{{ js.name }}</strong>
+      {% if js.unlocked %}
+        {% for g in js.groups %}<span class="badge">Group {{ g.grp }}: {{ g.total }} / {{ merits.rules.max_per_group or 10 }}</span>{% endfor %}
+      {% else %}<span class="badge locked">🔒 Opens when {{ js.abbr }} has reached 75 (now {{ js.level }})</span>{% endif %}</summary>
+    {% if not js.groups %}<p class="muted small">No job merits listed yet; they come with the job pages on the next Update.</p>{% endif %}
+    {% for g in js.groups %}
+    <h4>Group {{ g.grp }} <span class="muted small">— costs {{ g.costs|join(' → ') }}</span></h4>
+    <table class="data compact merits">
+      <thead><tr><th>Merit</th><th>Description</th><th class="c">Upgrades</th><th class="c">Points spent</th></tr></thead>
+      <tbody>
+      {% for m in g.rows %}
+        <tr><td class="nowrap">{{ m.name }}</td><td class="small">{{ m.description }}</td>
+          <td class="c nowrap">{% if js.unlocked %}{{ stepper(js.abbr, m.name, m.count, merits.rules.max_per_item or 5, g.total >= (merits.rules.max_per_group or 10)) }}{% else %}<span class="muted">{{ m.count or '—' }}</span>{% endif %}</td>
+          <td class="c">{{ m.cost or '' }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endfor %}
+  </details>
+  {% endfor %}
+</section>
+
+<section class="card" id="gear">
+  <h2>Gear <span class="muted small">— {{ item_count }} piece{{ '' if item_count == 1 else 's' }}</span></h2>
+  <p class="muted small">Click a slot to search for gear to add. You can also use <strong>I have this</strong> on any item's page in Weapons / Armor.</p>
+  <div class="slot-grid owned-grid">
+    {% for s in item_slots %}
+    <button type="button" class="slot-btn" data-slot="{{ s }}" data-action="gear-search">
+      <span class="slot-label">{{ s }}</span>
+      <span class="slot-count">{{ gear[s]|sum(attribute='qty') or '—' }}</span>
+    </button>
+    {% endfor %}
+  </div>
+  <div class="picker" id="gear-picker" hidden>
+    <div class="picker-head">
+      <strong class="picker-title"></strong>
+      <input type="search" class="picker-search" placeholder="Search by name" aria-label="Search by name">
+      <button type="button" class="link-btn" data-action="close-picker">Close</button>
+    </div>
+    <ul class="picker-list"></ul>
+  </div>
+
+  {% for s in item_slots if gear[s] %}
+  <h3>{{ s }}</h3>
+  <table class="data compact owned">
+    <thead><tr><th>Item</th><th class="c">Lv.</th><th>Jobs</th><th class="c">Qty</th><th></th></tr></thead>
+    <tbody>
+    {% for g in gear[s] %}
+      <tr data-key="{{ g.key }}">
+        <td><a href="/equipment/item/{{ g.key|urlq }}">{{ g.row.name }}</a>{% if g.row.out_of_era %} <span class="badge ooe">Out of era</span>{% endif %}</td>
+        <td class="c">{{ g.row.level if g.row.level is not none else '' }}</td>
+        <td class="small">{{ g.row.jobs }}</td>
+        <td class="c"><input type="number" class="qty-input" min="0" max="99" value="{{ g.qty }}" aria-label="How many {{ g.row.name }}"></td>
+        <td class="r"><button type="button" class="link-btn" data-action="remove-item" data-name="{{ g.row.name }}">Remove</button></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+  {% if unknown_gear %}
+  <h3>No longer in the item lists</h3>
+  <ul>{% for g in unknown_gear %}<li data-key="{{ g.key }}">{{ g.key }} × {{ g.qty }} <button type="button" class="link-btn" data-action="remove-item" data-name="{{ g.key }}">Remove</button></li>{% endfor %}</ul>
+  {% endif %}
+</section>
+
+<section class="card" id="gearsets">
+  <h2>Gearsets</h2>
+  <form class="inline-form" id="new-gearset">
+    <label>Job <select name="abbr">{% for j in jobs %}<option value="{{ j.abbr }}">{{ j.name }} ({{ j.abbr }} {{ j.level }})</option>{% endfor %}</select></label>
+    <label>Name <input type="text" name="name" maxlength="40" placeholder="e.g. TP set" required></label>
+    <button type="submit" class="btn">Create gearset</button>
+  </form>
+  {% for j in jobs if gearsets.get(j.abbr) %}
+  <h3>{{ j.name }}</h3>
+  <ul class="gearset-list">
+    {% for g in gearsets[j.abbr] %}
+    <li><a href="/profile/{{ char.id }}/gearset/{{ g.id }}">{{ g.name }}</a> <span class="muted small">{{ g.filled }} / 16 slots</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No gearsets yet. Pick a job, give the set a name and click <strong>Create gearset</strong>.</p>
+  {% endfor %}
+</section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/profiles.js?v={{ version }}"></script>{% endblock %}

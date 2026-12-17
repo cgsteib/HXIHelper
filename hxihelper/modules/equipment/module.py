@@ -170,6 +170,13 @@ class EquipmentModule(Module):
         """Weapon skills for a weapon-type category such as "Swords" (used by Jobs)."""
         return await asyncio.to_thread(self.store.weapon_skills, category)
 
+    async def items_by_keys(self, keys: list[str]) -> dict:
+        """key -> ItemRow for the given item keys (missing keys are left out)."""
+        return await asyncio.to_thread(self.store.items_by_keys, keys)
+
+    async def slot_items(self, slots: list[str], **kw) -> list:
+        return await asyncio.to_thread(self.store.slot_items, slots, **kw)
+
     def list_url(self, category: str | None = None, job: str | None = None) -> str:
         params = {k: v for k, v in (("cat", category), ("job", job)) if v}
         return "/equipment" + ("?" + urlencode(params) if params else "")
@@ -261,12 +268,16 @@ class EquipmentModule(Module):
                     if entry and entry["name"] not in desynth_links:
                         desynth_links[entry["name"]] = await self.item_url_for(entry["name"])
         has_source = bool(recipes) or bool(details and details.get("acquisition"))
+        profiles = self.ctx.module("profiles")
+        owners = await profiles.owners(row.key) if profiles else []
+        characters = await profiles.characters() if profiles else []
         return await render(request, "equipment/item.html", {
             "row": row, "d": details, "waiting": waiting, "recipes": recipes,
             "recipe_url": crafting.recipe_url if crafting else None,
             "desynth_links": desynth_links, "has_source": has_source,
             "wiki_url": self.ctx.client.url_for(row.title) if row.title else None,
             "queue_delay": int(self.ctx.client.delay),
+            "owners": owners, "characters": characters,
         }, note_key=f"item:{row.key}", note_title=row.name, page_title=row.name)
 
     async def item_status(self, request: web.Request):

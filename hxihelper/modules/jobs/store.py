@@ -63,7 +63,7 @@ class JobsStore:
     def replace_lists(self, jobs: list[JobPage], spell_index: dict[str, list[str]], pet_index: list[str],
                       blood_pacts: list[dict] | None, familiars: list[dict] | None,
                       maneuvers: list[dict] | None, automaton: list[dict] | None,
-                      merit_costs: dict | None) -> int:
+                      merit_costs: dict | None, general_merits: list[dict] | None = None) -> int:
         order = {abbr: i for i, (abbr, _) in enumerate(JOBS)}
 
         def q(con):
@@ -110,6 +110,8 @@ class JobsStore:
                                 [(i, a["level"], a["name"], a["effect"]) for i, a in enumerate(automaton)])
             if merit_costs:
                 set_meta(con, "merit_costs", json.dumps(merit_costs))
+            if general_merits:
+                set_meta(con, "general_merits", json.dumps(general_merits))
             set_meta(con, "jobs_updated_at", _now())
             return con.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
         return self.db.call(q)
@@ -250,6 +252,19 @@ class JobsStore:
         if job is not None:
             job["missing"] = len(self.pending_for_job(abbr))
         return job
+
+    # ------------------------------------------------ lookups for profiles
+    def merit_rules(self) -> dict:
+        def q(con):
+            costs = get_meta(con, "merit_costs")
+            general = get_meta(con, "general_merits")
+            return {"job": json.loads(costs) if costs else dict(DEFAULT_MERIT_COSTS),
+                    "general": json.loads(general) if general else []}
+        return self.db.call(q)
+
+    def job_merits(self, abbr: str) -> list[dict]:
+        return self.db.call(lambda con: [dict(r) for r in con.execute(
+            "SELECT grp, name, description FROM job_merits WHERE abbr = ? ORDER BY grp, position", (abbr,))])
 
     def spell_categories_known(self) -> bool:
         return self.db.call(lambda con: con.execute(

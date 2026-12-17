@@ -361,6 +361,10 @@ def parse_merit_costs(html: str) -> dict:
     """Group 1 "[1>2>3>4>5]", Group 2 "[3>4>5>5>5]", "Maximum per item: 5", "Max combo: 10"."""
     soup = BeautifulSoup(html, "html.parser")
     text = clean((soup.select_one("#mw-content-text") or soup).get_text(" "))
+    # The page lists the general categories first; the job merit rules follow this heading.
+    start = text.find("Job-Specific Merits")
+    if start >= 0:
+        text = text[start:]
     costs = dict(DEFAULT_MERIT_COSTS)
     for group in ("1", "2"):
         m = re.search(rf"Group\s*{group}\s*\[\s*([\d\s>]+)\]", text)
@@ -396,3 +400,59 @@ def parse_job_icons(html: str) -> dict[str, str]:
         if src:
             icons[abbr] = src
     return icons
+
+
+def parse_general_merits(html: str) -> list[dict]:
+    """The general merit categories on Category:Merit_Points (HP/MP, Attributes,
+    Weapon Skills, Defensive Skills, Magic Skills, Other). Each heading is
+    followed by the cost list "[1>2>3...]", "Maximum per item", "Maximum combo"
+    or "Maximum total", any notes, and a list of "Name (effect)" items. A
+    heading with no cost list (Combat Skills) only groups the ones under it;
+    its notes are passed down to them."""
+    soup = BeautifulSoup(html, "html.parser")
+    root = soup.select_one("#mw-content-text .mw-parser-output") or soup.select_one("#mw-content-text") or soup
+    start = next((h for h in root.find_all("h2") if "Merit Point Categories" in h.get_text()), None)
+    if start is None:
+        return []
+    sections: list[dict] = []
+    for node in start.find_next_siblings():
+        name = node.get_text(" ", strip=True) if node.name in ("h2", "h3", "h4") else ""
+        if node.name == "h2" or "Job-Specific" in name:
+            break
+        if node.name in ("h3", "h4"):
+            sections.append({"name": name, "level": node.name, "costs": [], "max_per_item": None,
+                             "max_total": None, "notes": [], "items": []})
+            continue
+        if not sections:
+            continue
+        cur = sections[-1]
+        if node.name == "p":
+            text = clean(node.get_text(" "))
+            if m := re.fullmatch(r"\[\s*([\d\s>]+)\]", text):
+                cur["costs"] = [int(x) for x in re.findall(r"\d+", m.group(1))]
+            elif m := re.search(r"Maximum per item:\s*(\d+)", text):
+                cur["max_per_item"] = int(m.group(1))
+            elif m := re.search(r"Maximum (?:combo|total):\s*(\d+)", text):
+                cur["max_total"] = int(m.group(1))
+            elif text:
+                cur["notes"].append(text)
+        elif node.name == "ul":
+            for li in node.find_all("li", recursive=False):
+                line = clean(li.get_text(" "))
+                m = re.match(r"(.+?)\s*\((.*)\)\s*$", line)
+                cur["items"].append({"name": m.group(1).strip(), "effect": m.group(2).strip()} if m
+                                    else {"name": line, "effect": ""})
+    out: list[dict] = []
+    parent_notes: list[str] = []
+    for sec in sections:
+        if sec["level"] == "h3":
+            parent_notes = [] if sec["costs"] else sec["notes"]
+        if not (sec["costs"] and sec["items"]):
+            continue
+        if sec["level"] == "h4":
+            sec["notes"] = parent_notes + [n for n in sec["notes"] if n not in parent_notes]
+        sec["max_per_item"] = sec["max_per_item"] or len(sec["costs"])
+        sec["max_total"] = sec["max_total"] or sec["max_per_item"]
+        del sec["level"]
+        out.append(sec)
+    return out

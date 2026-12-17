@@ -262,6 +262,56 @@ class EquipmentStore:
             return rows, hidden
         return self.db.call(q)
 
+    # ------------------------------------------------ lookups for profiles
+    def items_by_keys(self, keys: list[str]) -> dict[str, ItemRow]:
+        keys = list(dict.fromkeys(keys))
+        if not keys:
+            return {}
+
+        def q(con):
+            out = {}
+            for i in range(0, len(keys), 500):
+                part = keys[i:i + 500]
+                sql = _ROW_SQL + f" WHERE i.key IN ({','.join('?' * len(part))})"
+                out.update({r["key"]: _row(r) for r in con.execute(sql, part)})
+            return out
+        return self.db.call(q)
+
+    def slot_items(self, slots: list[str], text: str = "", job: str | None = None, max_level: int | None = None,
+                   keys: list[str] | None = None, weapon_types: list[str] | None = None,
+                   show_out_of_era: bool = False, limit: int = 200) -> list[ItemRow]:
+        """Items for gear slots (matched without regard to case, since a few wiki
+        rows say "body" or "ring"). ``weapon_types`` adds Main-hand weapons of
+        those types (a dual-wield Sub slot). ``job`` keeps items that job can
+        equip, plus items whose jobs the wiki doesn't list. ``keys`` limits the
+        search to those items (the ones a character owns)."""
+        if keys is not None and not keys:
+            return []
+        slot_sql = f"LOWER(i.slot) IN ({','.join('?' * len(slots))})"
+        params: list = [s_.lower() for s_ in slots]
+        if weapon_types:
+            slot_sql = (f"({slot_sql} OR (LOWER(i.slot) = 'main' AND i.weapon_type IN "
+                        f"({','.join('?' * len(weapon_types))})))")
+            params += weapon_types
+        where = [slot_sql]
+        if text:
+            where.append("i.name LIKE ? ESCAPE '\\'")
+            params.append("%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
+        if job:
+            where.append("(i.jobs_norm LIKE ? OR i.jobs_norm = ' ALL ' OR COALESCE(i.jobs_norm, '') = '')")
+            params.append(f"% {job} %")
+        if max_level is not None:
+            where.append("COALESCE(i.level, 0) <= ?")
+            params.append(max_level)
+        if keys is not None:
+            where.append(f"i.key IN ({','.join('?' * len(keys))})")
+            params += keys
+        if not show_out_of_era:
+            where.append("COALESCE(o.out_of_era, d.wiki_out_of_era, 0) = 0")
+        sql = (_ROW_SQL + " WHERE " + " AND ".join(where)
+               + " ORDER BY i.level DESC, i.name COLLATE NOCASE LIMIT ?")
+        return self.db.call(lambda con: [_row(r) for r in con.execute(sql, [*params, limit])])
+
     def categories(self) -> list[tuple[str, str, int]]:
         """(category, kind, count)"""
         return self.db.call(lambda con: [tuple(r) for r in con.execute(

@@ -1,0 +1,143 @@
+"""Profiles (spec §5.5): characters, jobs, merits, owned gear and gearsets."""
+
+import asyncio
+
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
+
+from hxihelper.config import AppPaths, Settings
+from hxihelper.refresh import start_update
+from hxihelper.web.app import build_context, create_app
+
+from .test_end_to_end import FakeWiki, wait_job
+
+H = {"X-HXIHelper": "1"}
+
+
+def test_profiles(tmp_path):
+    async def run():
+        fake = FakeWiki()
+        wiki_app = web.Application()
+        wiki_app.router.add_get("/{tail:.*}", fake.handler)
+        wiki = TestServer(wiki_app, host="127.0.0.1")
+        await wiki.start_server()
+        ctx = build_context(AppPaths(tmp_path), Settings(), wiki_base=str(wiki.make_url("")).rstrip("/"), min_delay=0)
+        client = TestClient(TestServer(create_app(ctx, background=False), host="127.0.0.1"))
+        await client.start_server()
+        try:
+            # Empty to start with; works before any Update.
+            text = await (await client.get("/profile")).text()
+            assert "No characters yet" in text and 'href="/profile"' in text
+            assert (await client.post("/api/profiles", json={"name": "x"})).status == 403  # no header
+            assert (await client.post("/api/profiles", json={"name": "  "}, headers=H)).status == 400
+
+            start_update(ctx)
+            assert (await wait_job(ctx, "update")).state == "done"
+            await wait_job(ctx, "equipment-details")
+            await wait_job(ctx, "jobs-details")
+
+            r = await client.post("/api/profiles", json={"name": "Aldo"}, headers=H)
+            cid = (await r.json())["id"]
+            base = f"/api/profiles/{cid}"
+            text = await (await client.get(f"/profile/{cid}")).text()
+            # The six starting jobs at level 1
+            for abbr in ("WAR", "MNK", "WHM", "BLM", "RDM", "THF"):
+                assert f'data-abbr="{abbr}"' in text
+            assert 'data-abbr="PLD"' not in text and '<option value="PLD">' in text
+            assert "Max HP" in text and "Weapon Skills" in text  # general merits from the wiki
+            assert "Opens when WAR has reached 75" in text
+
+            # Jobs: levels 1-75 only
+            assert (await client.put(f"{base}/jobs/WAR", json={"level": 76}, headers=H)).status == 400
+            assert (await client.put(f"{base}/jobs/WAR", json={"level": 0}, headers=H)).status == 400
+            assert (await client.put(f"{base}/jobs/XYZ", json={"level": 5}, headers=H)).status == 400
+            assert (await client.put(f"{base}/jobs/PLD", json={"level": 20}, headers=H)).status == 200
+
+            # Job merits stay locked until the job has reached 75...
+            r = await client.put(f"{base}/merits", json={"scope": "WAR", "name": "Berserk Recast", "count": 1}, headers=H)
+            assert r.status == 400 and "75" in await r.text()
+            r = await client.put(f"{base}/jobs/WAR", json={"level": 75}, headers=H)
+            assert (await r.json())["reached_75"] is True
+            # ...and stay open after the level drops.
+            r = await client.put(f"{base}/jobs/WAR", json={"level": 30}, headers=H)
+            assert (await r.json())["reached_75"] is True
+            ok = await client.put(f"{base}/merits", json={"scope": "WAR", "name": "Berserk Recast", "count": 3},
+                                  headers=H)
+            assert ok.status == 200
+            r = await client.put(f"{base}/merits", json={"scope": "WAR", "name": "Berserk Recast", "count": 6},
+                                 headers=H)
+            assert r.status == 400  # 5 per merit
+            # General merits: per-merit and per-category limits
+            for name, count, status in (("Max HP", 8, 200), ("Max MP", 1, 400), ("Max HP", 9, 400),
+                                        ("STR", 3, 200), ("DEX", 3, 400), ("Nope", 1, 400)):
+                r = await client.put(f"{base}/merits", json={"scope": "general", "name": name, "count": count},
+                                     headers=H)
+                assert r.status == status, (name, count, await r.text())
+            text = await (await client.get(f"/profile/{cid}")).text()
+            # 1+2+3 (Berserk Recast) + 1+2+3+4+5+5+5+5 (Max HP) + 3+6+9 (STR) = 6 + 30 + 18
+            assert "54 merit points spent" in text
+
+            # Gear: search a slot, add, quantity
+            r = await client.get(f"{base}/gear-search?slot=Head&q=hairpin")
+            items = (await r.json())["items"]
+            assert [i["name"] for i in items] == ["Emperor Hairpin"]
+            for key, qty in (("emperor hairpin", 1), ("optical hat", 1), ("bronze sword", 2), ("conqueror", 1),
+                             ("lantern shield", 1), ("aegis", 1)):
+                assert (await client.put(f"{base}/items", json={"key": key, "qty": qty}, headers=H)).status == 200
+            assert (await client.put(f"{base}/items", json={"key": "no such thing", "qty": 1}, headers=H)).status == 400
+            text = await (await client.get(f"/profile/{cid}")).text()
+            assert "Emperor Hairpin" in text and 'value="2"' in text
+            # "I have this" on the item page
+            text = await (await client.get("/equipment/item/emperor%20hairpin")).text()
+            assert 'id="i-have-this"' in text and "Owned by" in text and ">Aldo<" in text
+
+            # Gearsets: only for the character's jobs; only owned, usable gear
+            assert (await client.post(f"{base}/gearsets", json={"abbr": "BLU", "name": "x"}, headers=H)).status == 400
+            r = await client.post(f"{base}/gearsets", json={"abbr": "WAR", "name": "TP set"}, headers=H)
+            gid = (await r.json())["id"]
+            text = await (await client.get(f"/profile/{cid}/gearset/{gid}")).text()
+            assert "TP set" in text and 'data-slot="ear2"' in text
+
+            async def cands(slot, **q):
+                r = await client.get(f"/api/gearsets/{gid}/candidates/{slot}", params=q)
+                return await r.json()
+
+            names = [i["name"] for i in (await cands("head"))["items"]]
+            assert names == ["Emperor Hairpin"]  # Optical Hat is level 70; WAR is 30
+            names = [i["name"] for i in (await cands("head", all="1"))["items"]]
+            assert set(names) == {"Emperor Hairpin", "Optical Hat"}
+            assert [i["name"] for i in (await cands("main"))["items"]] == ["Bronze Sword"]
+            assert [i["name"] for i in (await cands("sub"))["items"]] == ["Lantern Shield"]  # Aegis is PLD only
+            assert (await cands("ear1"))["items"] == [] and "don't own" in (await cands("ear1"))["note"]
+
+            put = lambda slot, key: client.put(f"/api/gearsets/{gid}/slots/{slot}", json={"key": key}, headers=H)
+            assert (await put("head", "emperor hairpin")).status == 200
+            assert (await put("head", "laurel crown")).status == 400        # not owned
+            assert (await put("ring1", "emperor hairpin")).status == 400    # wrong slot
+            assert (await put("main", "conqueror")).status == 200           # owned; flagged, not blocked
+            note = (await cands("sub"))["note"]
+            assert "two-handed" in note
+            text = await (await client.get(f"/profile/{cid}/gearset/{gid}")).text()
+            assert "Needs level 75 (WAR is 30)." in text
+            # Removing gear leaves the gearset showing it as no longer owned
+            r = await client.put(f"{base}/items", json={"key": "emperor hairpin", "qty": 0}, headers=H)
+            assert (await r.json())["gearsets"][0]["name"] == "TP set"
+            text = await (await client.get(f"/profile/{cid}/gearset/{gid}")).text()
+            assert "Not in this character&#39;s gear any more." in text or "Not in this character's gear" in text
+
+            # Removing a job removes its gearsets and job merits; deleting the character removes the rest.
+            assert (await client.delete(f"{base}/jobs/WAR", headers=H)).status == 200
+            assert (await client.get(f"/profile/{cid}/gearset/{gid}")).status == 404
+            assert (await client.delete(base, headers=H)).status == 200
+            assert (await client.get(f"/profile/{cid}")).status == 404
+            # Profiles live in user.db and an Update leaves them alone.
+            r = await client.post("/api/profiles", json={"name": "Bea"}, headers=H)
+            start_update(ctx)
+            assert (await wait_job(ctx, "update")).state == "done"
+            text = await (await client.get("/profile")).text()
+            assert "Bea" in text and "0 pieces of gear" in text and "built-in" not in text
+            assert "highest" not in text  # every job still at level 1
+        finally:
+            await client.close()
+            await wiki.close()
+    asyncio.run(run())

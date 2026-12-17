@@ -30,7 +30,8 @@ into this spec before it is implemented.
 | Crafting Recipes | Built | Browse and search all synthesis recipes (see §5.1) |
 | Weapons / Armor | Built | Equipment details, stats and how to obtain each item (see §5.2) |
 | Fishing | Built | Every fish with its skill level, where to catch it, bait and rods (see §5.3) |
-| Jobs | Built (v0.2.0; layout changes in v0.2.1) | Each job's abilities, traits, spells, weapons and weapon skills (see §5.4) |
+| Jobs | Built (v0.2.0; layout changes in v0.2.1 and v0.2.2) | Each job's abilities, traits, spells, weapons and weapon skills (see §5.4) |
+| Profile | Built (v0.2.2) | The user's characters: jobs and levels, merits, owned gear and gearsets (see §5.5) |
 
 App-wide features that every module gets are described in §5.0: private notes, the out-of-era
 flag, and sortable tables.
@@ -101,7 +102,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.2.1 (the owner named it for the Jobs layout changes, §5.4). The version number changes only when the owner
+- **Versioning:** the app is at version 0.2.2 (named by the owner for the Profile tab, §5.5). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -349,7 +350,8 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
       level", or a quest), an explanation, its skillchain properties, and its stat modifiers
       (e.g. STR 20%, INT 20%).
   - **Magic skills:** the job's rank in each magic skill it has (e.g. "Healing Magic A+"), shown
-    the same way.
+    the same way. *(v0.2.2)* The Skill Ranks panel lists only the magic and defensive skills;
+    weapon ranks are in the Weapons panel. The skill-cap table below still covers every skill.
   - **Skill caps:** a table of the job's skill cap at every level from 1 to 75, one column per
     weapon, defensive and magic skill it has, so you can see what a skill caps at for any level.
     It is collapsed by default, and the current skill rank is shown in each column heading.
@@ -436,6 +438,55 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 - This module adds new pages to download; it doesn't need anything new from the weapon and armor
   item pages already downloaded, so those are not downloaded again (see §8).
 
+### 5.5 Profile (v0.2.2)
+
+**What the user can do**
+- A **Profile** tab, empty at first, where the user creates **characters** by name (up to 40
+  characters). Each character is shown as a tile; clicking it opens that character's profile.
+  Characters can be renamed or deleted (deleting asks first and removes everything below).
+- **Jobs:** a new character starts with the six beginner jobs (WAR, MNK, WHM, BLM, RDM, THF) at
+  level 1. Any other job can be added with its level, and any job can be removed (with its job
+  merits and gearsets, after asking). Valid levels are **1–75**.
+- **Reached 75:** each job remembers whether it has ever reached 75. Setting a job to 75 marks it,
+  and the mark stays if the level later drops; the user can also tick it for a job that got there
+  before.
+- **Merits:**
+  - **General merits** from the wiki's Category:Merit_Points page: HP/MP, Attributes, Weapon
+    Skills, Defensive Skills, Magic Skills and Other. Each category shows its point costs, the
+    limit per merit and the limit for the category (e.g. HP/MP: 8 upgrades in total).
+  - **Job merits** (Group 1 and Group 2, from the job pages) for each of the character's jobs.
+    They **open only once that job has reached 75**; until then they're shown locked.
+  - Merits are raised and lowered with − / + buttons. The app enforces the per-merit and
+    per-category (or per-group) limits, and shows the points spent on each merit and in total.
+- **Gear:** the armor and weapons a character owns, with a **quantity** for each (e.g. two of the
+  same ring).
+  - On the profile, clicking an item slot (Main, Sub, Ranged, Ammo, Head, Neck, Ear, Body, Hands,
+    Ring, Back, Waist, Legs, Feet) searches every item for that slot by name, to add it.
+  - Every item page in Weapons / Armor has an **I have this** box: pick a character and how
+    many; 0 removes it. The box also says which characters own the item.
+- **Gearsets:** named sets for one of the character's jobs. The set shows the 16 equipment slots
+  (Main, Sub, Ranged, Ammo, Head, Neck, Ear 1, Ear 2, Body, Hands, Ring 1, Ring 2, Back, Waist,
+  Legs, Feet); clicking a slot lists the character's owned gear for it, with a search box.
+  - **Usable items only:** the list shows owned items for that slot that the job can equip, at or
+    below the job's current level. Items whose jobs the wiki doesn't list are included and
+    flagged. A **Show everything I own for this slot** toggle lists all owned items for the slot.
+  - With a two-handed weapon in Main, nothing is offered for Sub. Ninja from level 10 (Dual
+    Wield) is also offered one-handed weapons for Sub.
+  - An item can't fill more slots than the character has of it (e.g. one ring can't go in both
+    ring slots).
+  - Problems are flagged on the slot instead of blocking: an item the job can't equip, one above
+    the job's level, gear the character no longer owns.
+- Private notes work on the Profile tab, each character and each gearset.
+
+**Data rules**
+- All of this is the user's own data and lives in `user.db`; an Update never changes it.
+- Items are referred to by the same key as Weapons / Armor uses (the lower-cased name). If an
+  item disappears from the wiki's lists, a character keeps it and it's listed as "no longer in
+  the item lists".
+- The general merit list is read from Category:Merit_Points, which is already downloaded on every
+  Update, so it costs no extra requests.
+- Removing gear from a character leaves it in gearsets, flagged as no longer owned.
+
 ## 6. Non-functional requirements
 
 - **Respecting the wiki:** downloading is deliberately slow, so HXIHelper never causes problems
@@ -489,13 +540,15 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-17 | v0.2.2: Profile tab (characters, jobs 1–75 with the six beginner jobs at 1, general and job merits, owned gear with quantities, gearsets of owned and usable gear); Skill Ranks panel no longer lists weapons | Owner request; version named by the owner |
+| 2026-12-17 | Profile choices: job merits open once a job has reached 75 (remembered even if the level drops); gearsets list usable owned items only, with a toggle for everything owned; "I have this" button on item pages; quantities; click a slot to search gear | Owner's choices |
 | 2026-12-16 | v0.2.1: job weapons in collapsible panels (collapsed by default) ordered by skill rank, best first; Jobs tab as a grid of tiles with the wiki's job pictures | Owner feedback; version named by the owner |
 | 2026-12-16 | v0.2.0 built: Jobs tab. Job explanations download in the background after the lists (abilities and traits first, then pet commands, then spells); opening a job page fetches its missing pages first and the page reloads itself when they arrive. Pages the wiki doesn't have are shown as "The wiki has no page for this yet" and not asked for again until the wiki lists them | Implementation choices |
 
 ## 8. Open questions
 
-- Later: will HXIHelper need per-player data (characters, jobs, inventory) as well as wiki
-  reference data?
+- Later: where each piece of gear is stored (inventory, Mog Safe, etc.) was offered for the
+  Profile tab and not chosen for v0.2.2.
 - Later: automatic scheduled refreshes.
 - Later: a "support job" view on job pages (what a job gives as a sub-job at half your level).
   Deferred by the owner on 2026-12-16; it belongs to a later improvement.

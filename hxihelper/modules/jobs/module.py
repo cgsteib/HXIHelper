@@ -38,6 +38,7 @@ from .parser import (
     parse_category_members,
     parse_detail_page,
     parse_familiars,
+    parse_general_merits,
     parse_job_icons,
     parse_job_page,
     parse_maneuvers,
@@ -111,7 +112,7 @@ class JobsModule(Module):
             parse_extra(PET_COMMANDS_PAGE, parse_category_members) or [],
             parse_extra(BLOOD_PACT_PAGE, parse_blood_pacts), parse_extra(FAMILIARS_PAGE, parse_familiars),
             parse_extra(MANEUVERS_PAGE, parse_maneuvers), parse_extra(AUTOMATON_PAGE, parse_automaton_commands),
-            parse_extra(MERITS_PAGE, parse_merit_costs))
+            parse_extra(MERITS_PAGE, parse_merit_costs), parse_extra(MERITS_PAGE, parse_general_merits))
         await record_pages(self.ctx, fetched)
         have = {page.abbr for page in pages}
         icons = {abbr: src for abbr, src in (parse_extra(JOBS_PAGE, parse_job_icons) or {}).items() if abbr in have}
@@ -266,6 +267,19 @@ class JobsModule(Module):
             raise web.HTTPNotFound()
         content_type, body = icon
         return web.Response(body=body, content_type=content_type, headers={"Cache-Control": "max-age=86400"})
+
+    # ------------------------------------------- lookups for other modules
+    @staticmethod
+    def job_list() -> list[tuple[str, str]]:
+        """(abbr, name) for every job, in game order; known before any Update."""
+        return [(abbr, title.replace("_", " ")) for abbr, title in JOBS]
+
+    async def merit_rules(self) -> dict:
+        """{"job": costs and limits for job merits, "general": [categories]}."""
+        return await asyncio.to_thread(self.store.merit_rules)
+
+    async def job_merits(self, abbr: str) -> list[dict]:
+        return await asyncio.to_thread(self.store.job_merits, abbr)
 
     async def job_status(self, request: web.Request):
         abbr = request.match_info["abbr"].upper()
