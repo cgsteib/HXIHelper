@@ -237,3 +237,19 @@ input[type=number] { font: inherit; width: 4.2rem; padding: .2rem .3rem; border:
   border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
 .add-from-wiki { margin-top: 1rem; }
 .picker-foot { border-top: 1px solid var(--line); padding-top: .5rem; margin-top: .3rem; }
+
+/* Gear tabs (v0.2.4) */
+.tabs { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--line); margin: .6rem 0 0; }
+.tab { font: inherit; display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .75rem;
+  border: 1px solid transparent; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0;
+  background: none; color: var(--muted); cursor: pointer; margin-bottom: -1px; }
+.tab:hover { color: var(--ink); background: var(--row-alt); }
+.tab[aria-selected=true] { color: var(--ink); font-weight: 600; background: var(--panel);
+  border-color: var(--line); border-bottom: 1px solid var(--panel); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tab-count { font-size: .75rem; min-width: 1.3rem; padding: 0 .35rem; border-radius: 999px; text-align: center;
+  background: var(--row-alt); color: var(--ink); font-weight: 600; }
+.tab-count.zero { color: var(--muted); font-weight: 400; }
+.tab-panel { padding: .8rem 0 0; }
+.add-gear { margin-top: 1rem; border-top: 1px dashed var(--line); padding-top: .7rem; }
+.add-gear .picker-list { max-height: 20rem; }

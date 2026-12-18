@@ -102,7 +102,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.2.3 (named by the owner for adding missing items, §5.2). The version number changes only when the owner
+- **Versioning:** the app is at version 0.2.4 (named by the owner for the Gear tabs, §5.5). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -479,8 +479,12 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
     per-category (or per-group) limits, and shows the points spent on each merit and in total.
 - **Gear:** the armor and weapons a character owns, with a **quantity** for each (e.g. two of the
   same ring).
-  - On the profile, clicking an item slot (Main, Sub, Ranged, Ammo, Head, Neck, Ear, Body, Hands,
-    Ring, Back, Waist, Legs, Feet) searches every item for that slot by name, to add it.
+  - *(v0.2.4)* The Gear panel has **one tab per item slot** (Main, Sub, Ranged, Ammo, Head, Neck,
+    Ear, Body, Hands, Ring, Back, Waist, Legs, Feet), each showing how many pieces the character
+    has. A tab lists that slot's gear, with quantities, and has a search to add gear for that
+    slot (plus the box for adding an item from its wiki page). It opens on the first slot with
+    gear. The open tab is kept in the page address, so it stays open after a change. The arrow
+    keys move between tabs. Gear no longer in the item lists gets its own tab.
   - Every item page in Weapons / Armor has an **I have this** box: pick a character and how
     many; 0 removes it. The box also says which characters own the item.
 - **Gearsets:** named sets for one of the character's jobs. The set shows the 16 equipment slots
@@ -559,6 +563,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-17 | v0.2.4: a character's gear is shown as one tab per item slot. The slot tabs replace the separate row of slot buttons, and each tab has its own search for adding gear | Owner request; version named by the owner |
 | 2026-12-17 | v0.2.3: the wiki's category tables leave some items out (e.g. Novia Earring). The user can add a missing item by pasting its wiki page address; it's downloaded once and kept across Updates. No automatic search for missing items | Owner's choice; version named by the owner |
 | 2026-12-17 | v0.2.2: Profile tab (characters, jobs 1–75 with the six beginner jobs at 1, general and job merits, owned gear with quantities, gearsets of owned and usable gear); Skill Ranks panel no longer lists weapons | Owner request; version named by the owner |
 | 2026-12-17 | Profile choices: job merits open once a job has reached 75 (remembered even if the level drops); gearsets list usable owned items only, with a toggle for everything owned; "I have this" button on item pages; quantities; click a slot to search gear | Owner's choices |

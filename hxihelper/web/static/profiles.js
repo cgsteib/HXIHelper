@@ -71,10 +71,6 @@
         if (confirm(`Remove ${btn.dataset.name} from this character's gear? Gearsets that use it will show it as no longer owned.`)) {
           api("PUT", `${base}/items`, { key, qty: 0 }).then(reload).catch((err) => flash(err.message));
         }
-      } else if (action === "gear-search") {
-        openGearPicker(btn.dataset.slot);
-      } else if (action === "close-picker") {
-        document.getElementById("gear-picker").hidden = true;
       } else if (action === "add-item") {
         const qty = Number(btn.dataset.owned) + 1;
         api("PUT", `${base}/items`, { key: btn.dataset.key, qty }).then(reload).catch((err) => flash(err.message));
@@ -118,38 +114,61 @@
       });
     });
 
-    // Gear: click a slot, search, add
-    const picker = document.getElementById("gear-picker");
-    let pickerSlot = null;
+    // Gear: one tab per slot (v0.2.4). The open tab is kept in the address
+    // (#gear-Head) so it stays open after a change reloads the page.
+    const tabs = [...profile.querySelectorAll("#gear [role=tab]")];
+    const loaded = new Set();
     let timer = null;
-    function loadGear() {
-      const q = picker.querySelector(".picker-search").value;
-      fetch(`${base}/gear-search?slot=${encodeURIComponent(pickerSlot)}&q=${encodeURIComponent(q)}`)
+    function loadGear(panel) {
+      const slot = panel.dataset.slot;
+      const q = panel.querySelector(".picker-search").value;
+      fetch(`${base}/gear-search?slot=${encodeURIComponent(slot)}&q=${encodeURIComponent(q)}`)
         .then((r) => r.json())
         .then((data) => {
-          const list = picker.querySelector(".picker-list");
-          list.innerHTML = data.items.length ? data.items.map((it) => `
+          panel.querySelector(".picker-list").innerHTML = data.items.length ? data.items.map((it) => `
             <li><span class="pick-name"><a href="/equipment/item/${encodeURIComponent(it.key)}">${esc(it.name)}</a>
               <span class="muted small">${it.level != null ? "Lv. " + it.level + " · " : ""}${esc(it.jobs || "jobs not listed")}</span></span>
               ${it.owned ? `<span class="badge">have ${it.owned}</span>` : ""}
               <button type="button" class="btn small" data-action="add-item" data-key="${esc(it.key)}" data-owned="${it.owned}">${it.owned ? "Add another" : "I have this"}</button></li>`).join("")
-            : `<li class="muted">No ${esc(pickerSlot.toLowerCase())} items match.</li>`;
+            : `<li class="muted">No ${esc(slot.toLowerCase())} items match.</li>`;
         });
     }
-    function openGearPicker(slot) {
-      pickerSlot = slot;
-      picker.hidden = false;
-      picker.querySelector(".picker-title").textContent = `Add ${slot} gear`;
-      const search = picker.querySelector(".picker-search");
-      search.value = "";
-      profile.querySelectorAll(".owned-grid .slot-btn").forEach((b) => b.classList.toggle("active", b.dataset.slot === slot));
-      loadGear();
-      search.focus();
+    function selectTab(tab, focus) {
+      tabs.forEach((t) => {
+        const on = t === tab;
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+      });
+      if (focus) tab.focus();
+      history.replaceState(null, "", `#gear-${tab.dataset.slot}`);
+      const panel = document.getElementById(tab.getAttribute("aria-controls"));
+      if (panel.querySelector(".picker-search") && !loaded.has(panel.id)) {
+        loaded.add(panel.id);
+        loadGear(panel);
+      }
     }
-    if (picker) {
-      picker.querySelector(".picker-search").addEventListener("input", () => {
-        clearTimeout(timer);
-        timer = setTimeout(loadGear, 250);
+    if (tabs.length) {
+      tabs.forEach((tab, i) => {
+        tab.addEventListener("click", () => selectTab(tab, false));
+        tab.addEventListener("keydown", (e) => {
+          const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+          if (step) selectTab(tabs[(i + step + tabs.length) % tabs.length], true);
+          else if (e.key === "Home") selectTab(tabs[0], true);
+          else if (e.key === "End") selectTab(tabs[tabs.length - 1], true);
+          else return;
+          e.preventDefault();
+        });
+      });
+      const wanted = location.hash.startsWith("#gear-") && tabs.find((t) => `#gear-${t.dataset.slot}` === location.hash);
+      const firstWithGear = tabs.find((t) => !t.querySelector(".tab-count.zero"));
+      selectTab(wanted || firstWithGear || tabs[0], false);
+      if (wanted) document.getElementById("gear").scrollIntoView();
+      profile.querySelectorAll("#gear .picker-search").forEach((input) => {
+        input.addEventListener("input", () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => loadGear(input.closest(".tab-panel")), 250);
+        });
       });
     }
 

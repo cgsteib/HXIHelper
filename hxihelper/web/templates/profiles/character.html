@@ -96,50 +96,62 @@
 
 <section class="card" id="gear">
   <h2>Gear <span class="muted small">— {{ item_count }} piece{{ '' if item_count == 1 else 's' }}</span></h2>
-  <p class="muted small">Click a slot to search for gear to add. You can also use <strong>I have this</strong> on any item's page in Weapons / Armor.</p>
-  <div class="slot-grid owned-grid">
+  <p class="muted small">Each tab is a gear slot. Search in a tab to add gear for that slot, or use <strong>I have this</strong> on any item's page in Weapons / Armor.</p>
+  <div class="tabs" role="tablist" aria-label="Gear slots">
     {% for s in item_slots %}
-    <button type="button" class="slot-btn" data-slot="{{ s }}" data-action="gear-search">
-      <span class="slot-label">{{ s }}</span>
-      <span class="slot-count">{{ gear[s]|sum(attribute='qty') or '—' }}</span>
+    {% set n = gear[s]|sum(attribute='qty') %}
+    <button type="button" class="tab" role="tab" id="tab-{{ s }}" aria-controls="panel-{{ s }}" aria-selected="false" tabindex="-1" data-slot="{{ s }}">
+      {{ s }} <span class="tab-count{% if not n %} zero{% endif %}">{{ n }}</span>
     </button>
     {% endfor %}
-  </div>
-  <div class="picker" id="gear-picker" hidden>
-    <div class="picker-head">
-      <strong class="picker-title"></strong>
-      <input type="search" class="picker-search" placeholder="Search by name" aria-label="Search by name">
-      <button type="button" class="link-btn" data-action="close-picker">Close</button>
-    </div>
-    <ul class="picker-list"></ul>
-    <form class="inline-form add-from-wiki picker-foot" data-after="own" data-cid="{{ char.id }}">
-      <span class="muted small">Not listed? Paste its wiki page address:</span>
-      <input type="url" name="url" placeholder="https://horizonffxi.wiki/Novia_Earring" aria-label="Wiki page address" required>
-      <button type="submit" class="btn small">Add from the wiki</button>
-      <span class="add-status muted small" role="status"></span>
-    </form>
+    {% if unknown_gear %}
+    <button type="button" class="tab" role="tab" id="tab-Other" aria-controls="panel-Other" aria-selected="false" tabindex="-1" data-slot="Other">
+      No longer listed <span class="tab-count">{{ unknown_gear|sum(attribute='qty') }}</span>
+    </button>
+    {% endif %}
   </div>
 
-  {% for s in item_slots if gear[s] %}
-  <h3>{{ s }}</h3>
-  <table class="data compact owned">
-    <thead><tr><th>Item</th><th class="c">Lv.</th><th>Jobs</th><th class="c">Qty</th><th></th></tr></thead>
-    <tbody>
-    {% for g in gear[s] %}
-      <tr data-key="{{ g.key }}">
-        <td><a href="/equipment/item/{{ g.key|urlq }}">{{ g.row.name }}</a>{% if g.row.out_of_era %} <span class="badge ooe">Out of era</span>{% endif %}</td>
-        <td class="c">{{ g.row.level if g.row.level is not none else '' }}</td>
-        <td class="small">{{ g.row.jobs }}</td>
-        <td class="c"><input type="number" class="qty-input" min="0" max="99" value="{{ g.qty }}" aria-label="How many {{ g.row.name }}"></td>
-        <td class="r"><button type="button" class="link-btn" data-action="remove-item" data-name="{{ g.row.name }}">Remove</button></td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
+  {% for s in item_slots %}
+  <div class="tab-panel" role="tabpanel" id="panel-{{ s }}" aria-labelledby="tab-{{ s }}" data-slot="{{ s }}" hidden>
+    {% if gear[s] %}
+    <table class="data compact owned">
+      <thead><tr><th>Item</th><th class="c">Lv.</th><th>Jobs</th><th class="c">Qty</th><th></th></tr></thead>
+      <tbody>
+      {% for g in gear[s] %}
+        <tr data-key="{{ g.key }}">
+          <td><a href="/equipment/item/{{ g.key|urlq }}">{{ g.row.name }}</a>{% if g.row.out_of_era %} <span class="badge ooe">Out of era</span>{% endif %}</td>
+          <td class="c">{{ g.row.level if g.row.level is not none else '' }}</td>
+          <td class="small">{{ g.row.jobs }}</td>
+          <td class="c"><input type="number" class="qty-input" min="0" max="99" value="{{ g.qty }}" aria-label="How many {{ g.row.name }}"></td>
+          <td class="r"><button type="button" class="link-btn" data-action="remove-item" data-name="{{ g.row.name }}">Remove</button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">No {{ s|lower }} gear yet.</p>
+    {% endif %}
+
+    <div class="add-gear">
+      <div class="picker-head">
+        <strong>Add {{ s|lower }} gear</strong>
+        <input type="search" class="picker-search" placeholder="Search by name" aria-label="Search {{ s|lower }} gear by name">
+      </div>
+      <ul class="picker-list"></ul>
+      <form class="inline-form add-from-wiki picker-foot" data-after="own" data-cid="{{ char.id }}">
+        <span class="muted small">Not listed? Paste its wiki page address:</span>
+        <input type="url" name="url" placeholder="https://horizonffxi.wiki/Novia_Earring" aria-label="Wiki page address" required>
+        <button type="submit" class="btn small">Add from the wiki</button>
+        <span class="add-status muted small" role="status"></span>
+      </form>
+    </div>
+  </div>
   {% endfor %}
   {% if unknown_gear %}
-  <h3>No longer in the item lists</h3>
-  <ul>{% for g in unknown_gear %}<li data-key="{{ g.key }}">{{ g.key }} × {{ g.qty }} <button type="button" class="link-btn" data-action="remove-item" data-name="{{ g.key }}">Remove</button></li>{% endfor %}</ul>
+  <div class="tab-panel" role="tabpanel" id="panel-Other" aria-labelledby="tab-Other" data-slot="Other" hidden>
+    <p class="muted small">These items were in the Weapons / Armor lists when added but aren't any more.</p>
+    <ul>{% for g in unknown_gear %}<li data-key="{{ g.key }}">{{ g.key }} × {{ g.qty }} <button type="button" class="link-btn" data-action="remove-item" data-name="{{ g.key }}">Remove</button></li>{% endfor %}</ul>
+  </div>
   {% endif %}
 </section>
 

@@ -87,6 +87,10 @@ def test_profiles(tmp_path):
             assert (await client.put(f"{base}/items", json={"key": "no such thing", "qty": 1}, headers=H)).status == 400
             text = await (await client.get(f"/profile/{cid}")).text()
             assert "Emperor Hairpin" in text and 'value="2"' in text
+            # One tab per gear slot, each with its count and its own search (v0.2.4)
+            assert 'role="tablist"' in text and 'id="panel-Head"' in text and 'id="panel-Ring"' in text
+            assert 'id="tab-Main"' in text and '<span class="tab-count">3</span>' in text  # 2 swords + Conqueror
+            assert "No ring gear yet." in text
             # "I have this" on the item page
             text = await (await client.get("/equipment/item/emperor%20hairpin")).text()
             assert 'id="i-have-this"' in text and "Owned by" in text and ">Aldo<" in text
