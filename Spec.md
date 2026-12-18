@@ -102,7 +102,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.2.5 (the owner asked for the compact profile layout as the next patch version, §5.5). The version number changes only when the owner
+- **Versioning:** the app is at version 0.2.6 (the owner asked for gearset stat totals as the next patch version, §5.5). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -497,6 +497,22 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
     Wield) is also offered one-handed weapons for Sub.
   - An item can't fill more slots than the character has of it (e.g. one ring can't go in both
     ring slots).
+  - *(v0.2.6)* **Total stats**, at the top right of the gearset page: the sum of every stat the
+    equipped pieces give, with **gains in green and losses in red** (e.g. HP −15 in red,
+    Evasion +10 in green). DEF comes first, then HP, MP, the attributes, accuracy and attack,
+    and the rest. A stat that adds up to 0 is left out. A piece in two slots (one ring in each
+    ring slot) counts twice.
+    - Stats are read from each item's stat text on the wiki: DEF and every "Name +N" or
+      "Name −N%". Weapon DMG and Delay belong to the weapon and aren't added in; the page says
+      so.
+    - Bonuses that only apply in some situations aren't added in. They're listed under the
+      totals in a collapsed "Only in some situations" list. These are ones that follow a
+      condition such as "Automaton:", "Vs. Birds:", "In areas under own nation's control:",
+      "Set:", "Enchantment:", "Latent effect:" or "Assault:".
+    - Notes the wiki puts in the stat text are skipped: "Cannot Equip Headgear", the
+      "HorizonXI specific changes" marker, descriptions like "Enhances … spells". Where it gives
+      HorizonXI's value and then retail's ("Accuracy +8 Accuracy +5 in Retail"), only
+      HorizonXI's counts.
   - Problems are flagged on the slot instead of blocking: an item the job can't equip, one above
     the job's level, gear the character no longer owns.
 - Private notes work on the Profile tab, each character and each gearset.
@@ -583,6 +599,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-17 | v0.2.6: total stats of a gearset's equipped pieces at the top right of the gearset page, gains green and losses red. Situation-only bonuses are listed apart, not added; weapon DMG and Delay aren't summed | Owner request (next patch version) |
 | 2026-12-17 | v0.2.5: compact profile page from the design mockup: summary chips, job tiles with an editor row, merit meters, two columns, one-line gear and gearset rows | Owner approved the mockup ("implement this as the next patch version") |
 | 2026-12-17 | v0.2.4: a character's gear is shown as one tab per item slot. The slot tabs replace the separate row of slot buttons, and each tab has its own search for adding gear | Owner request; version named by the owner |
 | 2026-12-17 | v0.2.3: the wiki's category tables leave some items out (e.g. Novia Earring). The user can add a missing item by pasting its wiki page address; it's downloaded once and kept across Updates. No automatic search for missing items | Owner's choice; version named by the owner |

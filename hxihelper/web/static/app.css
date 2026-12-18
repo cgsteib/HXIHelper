@@ -340,3 +340,22 @@ input[type=number] { font: inherit; width: 4.2rem; padding: .2rem .3rem; border:
   .job-chip.reached { background: #2c2618; border-color: #8a6a2b; }
   .gs-job { background: #23304a; }
 }
+
+/* Gearset total stats (v0.2.6) */
+.gearset-side { display: flex; flex-direction: column; gap: .8rem; min-width: 0; }
+.set-stats { margin: 0; }
+.set-stats h2 { margin-top: 0; }
+.stat-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: .15rem 1.2rem; margin: .3rem 0 0; }
+.stat { display: flex; justify-content: space-between; gap: .6rem; padding: .2rem 0; border-bottom: 1px solid var(--line); }
+.stat dt { color: var(--ink); }
+.stat dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat.pos dd { color: #1d7a3a; }
+.stat.neg dd { color: #b3261e; }
+.cond-stats { margin-top: .5rem; }
+.cond-stats summary { cursor: pointer; color: var(--muted); }
+.cond-stats ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+.stat-note { margin: .5rem 0 0; }
+@media (prefers-color-scheme: dark) {
+  .stat.pos dd { color: #5cc77e; }
+  .stat.neg dd { color: #ff8a80; }
+}

@@ -24,6 +24,7 @@ from . import (
     SLOT_LABEL,
     TWO_HANDED,
 )
+from .stats import total_stats
 from .store import ProfilesStore
 
 log = logging.getLogger(__name__)
@@ -374,10 +375,12 @@ class ProfilesModule(Module):
             return await self._not_found(request, "gearset")
         slots = await self._slot_view(char, gs)
         job_name = dict(self.job_names()).get(gs["abbr"], gs["abbr"])
+        # Total stats of what's equipped (v0.2.6). A ring in both ring slots counts twice.
+        totals = total_stats([s["row"].stats or "" for s in slots if s["row"] is not None])
         return await render(request, "profiles/gearset.html", {
             "char": char, "gs": gs, "slots": slots, "job_name": job_name,
             "level": char["jobs"].get(gs["abbr"], {}).get("level"),
-            "rows": [slots[i:i + 4] for i in range(0, len(slots), 4)],
+            "rows": [slots[i:i + 4] for i in range(0, len(slots), 4)], "totals": totals,
         }, note_key=f"gearset:{gs['id']}", note_title=f"Gearset: {gs['name']} ({char['name']}, {gs['abbr']})",
             page_title=f"{gs['name']} · {char['name']}")
 

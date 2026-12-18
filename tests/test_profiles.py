@@ -128,6 +128,10 @@ def test_profiles(tmp_path):
             assert "two-handed" in note
             text = await (await client.get(f"/profile/{cid}/gearset/{gid}")).text()
             assert "Needs level 75 (WAR is 30)." in text
+            # Total stats (v0.2.6): Emperor Hairpin is "HP -15 DEX +3 AGI +3 Evasion +10"
+            assert "Total stats" in text
+            assert '<div class="stat neg"><dt>HP</dt><dd>-15</dd></div>' in text
+            assert '<div class="stat pos"><dt>Evasion</dt><dd>+10</dd></div>' in text
             # Removing gear leaves the gearset showing it as no longer owned
             r = await client.put(f"{base}/items", json={"key": "emperor hairpin", "qty": 0}, headers=H)
             assert (await r.json())["gearsets"][0]["name"] == "TP set"

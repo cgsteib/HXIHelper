@@ -24,6 +24,27 @@
     {% endfor %}
   </div>
 
+  <div class="gearset-side">
+  <section class="card set-stats" aria-labelledby="set-stats-title">
+    <h2 id="set-stats-title">Total stats</h2>
+    {% if totals.stats %}
+    <dl class="stat-list">
+      {% for st in totals.stats %}
+      <div class="stat {{ 'pos' if st.value > 0 else 'neg' }}"><dt>{{ st.name }}</dt><dd>{{ st.text }}</dd></div>
+      {% endfor %}
+    </dl>
+    {% else %}
+    <p class="muted small">{% if gs.slots %}The equipped pieces list no stats that add up.{% else %}Equip something to see its stats here.{% endif %}</p>
+    {% endif %}
+    {% if totals.conditional %}
+    <details class="cond-stats">
+      <summary class="small">Only in some situations ({{ totals.conditional|length }})</summary>
+      <ul class="small">{% for c in totals.conditional %}<li>{{ c }}</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+    <p class="muted small stat-note">Weapon damage and delay aren't added in.</p>
+  </section>
+
   <div class="picker" id="slot-picker" hidden>
     <div class="picker-head">
       <strong class="picker-title"></strong>
@@ -34,6 +55,7 @@
     </div>
     <p class="picker-note muted small" hidden></p>
     <ul class="picker-list"></ul>
+  </div>
   </div>
 </div>
 
