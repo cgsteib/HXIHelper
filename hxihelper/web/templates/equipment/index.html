@@ -55,4 +55,11 @@
 {% else %}
 <p>No items match.</p>
 {% endif %}
+<form class="card inline-form add-from-wiki" data-after="open">
+  <strong>Missing an item?</strong>
+  <span class="muted small">The wiki's tables leave a few items out. Paste the item's wiki page address to add it.</span>
+  <input type="url" name="url" placeholder="https://horizonffxi.wiki/Novia_Earring" aria-label="Wiki page address" required>
+  <button type="submit" class="btn">Add from the wiki</button>
+  <span class="add-status muted small" role="status"></span>
+</form>
 {% endblock %}

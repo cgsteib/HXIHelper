@@ -281,6 +281,7 @@ class ProfilesModule(Module):
             web.delete("/api/profiles/{cid}/jobs/{abbr}", self.api_remove_job),
             web.put("/api/profiles/{cid}/merits", self.api_set_merit),
             web.put("/api/profiles/{cid}/items", self.api_set_item),
+            web.put("/api/profiles/{cid}/items/add-one", self.api_add_one),
             web.get("/api/profiles/{cid}/gear-search", self.api_gear_search),
             web.post("/api/profiles/{cid}/gearsets", self.api_create_gearset),
             web.patch("/api/gearsets/{gid}", self.api_rename_gearset),
@@ -407,6 +408,17 @@ class ProfilesModule(Module):
         await asyncio.to_thread(self.store.set_item, char["id"], key, qty)
         uses = await asyncio.to_thread(self.store.item_uses, char["id"], key) if qty == 0 else []
         return web.json_response({"ok": True, "gearsets": uses})
+
+    async def api_add_one(self, request: web.Request):
+        """One more of an item (used after adding an item from its wiki page)."""
+        char = await self._character(request)
+        body = await request.json()
+        key = str(body.get("key", "")).strip().lower()[:200]
+        if not (await self._equipment.items_by_keys([key])):
+            raise _bad("That item isn't in the Weapons / Armor lists.")
+        qty = min(char["items"].get(key, 0) + 1, QTY_MAX)
+        await asyncio.to_thread(self.store.set_item, char["id"], key, qty)
+        return web.json_response({"ok": True, "qty": qty})
 
     async def api_gear_search(self, request: web.Request):
         """Every item for an item slot (any job), to add to the character's gear."""

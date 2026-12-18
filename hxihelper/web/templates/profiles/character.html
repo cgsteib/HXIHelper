@@ -112,6 +112,12 @@
       <button type="button" class="link-btn" data-action="close-picker">Close</button>
     </div>
     <ul class="picker-list"></ul>
+    <form class="inline-form add-from-wiki picker-foot" data-after="own" data-cid="{{ char.id }}">
+      <span class="muted small">Not listed? Paste its wiki page address:</span>
+      <input type="url" name="url" placeholder="https://horizonffxi.wiki/Novia_Earring" aria-label="Wiki page address" required>
+      <button type="submit" class="btn small">Add from the wiki</button>
+      <span class="add-status muted small" role="status"></span>
+    </form>
   </div>
 
   {% for s in item_slots if gear[s] %}

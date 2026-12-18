@@ -102,7 +102,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.2.2 (named by the owner for the Profile tab, §5.5). The version number changes only when the owner
+- **Versioning:** the app is at version 0.2.3 (named by the owner for adding missing items, §5.2). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -260,6 +260,11 @@ Carried over from the HorizonCraftDB prototype; expected to be refined.
     (34 + 35 rows).
   - **Rule:** recognise list tables by their column headers, not by CSS class or position, and read
     **every** matching table on a page.
+  - **Known gap (found 2026-12-17):** the tables don't list every item in their category. For
+    example `Category:Earrings` has 298 pages, but its table lists only about 237 items, two of
+    which belong to other categories. Novia, Novio, Ethereal and Brutal Earring are among those
+    missing. The page list under the table only shows 200 names, and robots.txt blocks the next
+    page, so the app can't find the missing items itself.
   - About 26 list pages give the full item list with basic stats.
 - **Item pages:** one per item, e.g. `/Bronze_Sword`, with these sections:
   - **Statistics:** the in-game description box. It holds the name, the slot or weapon type in
@@ -296,6 +301,20 @@ Carried over from the HorizonCraftDB prototype; expected to be refined.
 - Later refreshes re-fetch the list pages and only the item pages whose sitemap date is newer
   than the copy already stored (§4 Change detection). Typically that is a small fraction of the
   first pass.
+- **Adding a missing item** *(v0.2.3)*: the user pastes the item's wiki page address (e.g.
+  `https://horizonffxi.wiki/Novia_Earring`) into the **Missing an item?** box on Weapons / Armor,
+  or at the bottom of a character's gear search on the Profile tab.
+  - The app downloads that one page through the usual queue and crawl delay (at the front of the
+    queue), reads its Statistics box, and adds the item with its slot or weapon type, level,
+    jobs, stats and how to obtain it. From a character's gear search, the item is also added to
+    that character's gear.
+  - Only addresses on horizonffxi.wiki are accepted, and only item pages. Category, File and
+    Special pages, `/w/` addresses and addresses with query strings are refused; so is a page
+    whose Statistics box shows no equipment slot. Plain page names also work.
+  - An item the lists already have isn't downloaded again; the app just opens it.
+  - The list of added pages is the user's own data and is kept in `user.db`. Every Update adds
+    those items back after rebuilding the lists, unless a category table now lists them. Their
+    pages are re-downloaded only when the wiki edits them, like any other item page.
 
 ### 5.3 Fishing
 
@@ -540,6 +559,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-17 | v0.2.3: the wiki's category tables leave some items out (e.g. Novia Earring). The user can add a missing item by pasting its wiki page address; it's downloaded once and kept across Updates. No automatic search for missing items | Owner's choice; version named by the owner |
 | 2026-12-17 | v0.2.2: Profile tab (characters, jobs 1–75 with the six beginner jobs at 1, general and job merits, owned gear with quantities, gearsets of owned and usable gear); Skill Ranks panel no longer lists weapons | Owner request; version named by the owner |
 | 2026-12-17 | Profile choices: job merits open once a job has reached 75 (remembered even if the level drops); gearsets list usable owned items only, with a toggle for everything owned; "I have this" button on item pages; quantities; click a slot to search gear | Owner's choices |
 | 2026-12-16 | v0.2.1: job weapons in collapsible panels (collapsed by default) ordered by skill rank, best first; Jobs tab as a grid of tiles with the wiki's job pictures | Owner feedback; version named by the owner |

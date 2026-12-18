@@ -8,8 +8,8 @@
       method,
       headers: { "Content-Type": "application/json", "X-HXIHelper": "1" },
       body: body === undefined ? undefined : JSON.stringify(body),
-    }).then((r) => {
-      if (!r.ok) throw new Error(r.status + " " + r.statusText);
+    }).then(async (r) => {
+      if (!r.ok) throw new Error((await r.text().catch(() => "")) || r.status + " " + r.statusText);
       return r.json();
     });
   }
@@ -233,4 +233,29 @@
       }).catch(() => setTimeout(check, 10000));
     setTimeout(check, 5000);
   }
+
+  // "Missing an item?": add one from its wiki page (spec §5.2). The page is
+  // downloaded through the same polite queue, so it can take a few seconds.
+  document.querySelectorAll("form.add-from-wiki").forEach((form) => {
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const status = form.querySelector(".add-status");
+      const button = form.querySelector("button");
+      button.disabled = true;
+      status.textContent = "Downloading the page from the wiki… (this waits its turn, usually up to 10 seconds)";
+      api("POST", "/api/equipment/add-from-wiki", { url: form.url.value })
+        .then((r) => {
+          if (form.dataset.after === "own") {
+            // On a character's page: also put the item in their gear.
+            return api("PUT", `/api/profiles/${form.dataset.cid}/items/add-one`, { key: r.key })
+              .then(() => location.reload());
+          }
+          location.href = r.url;
+        })
+        .catch((err) => {
+          status.textContent = err.message;
+          button.disabled = false;
+        });
+    });
+  });
 })();

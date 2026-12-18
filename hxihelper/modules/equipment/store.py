@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 
 from ...db import Database, set_meta
 from ...web.sorting import Sort, order_by
-from .parser import ItemDetails, ListItem, WeaponSkill, jobs_norm
+from .parser import ItemDetails, ListItem, WeaponSkill, jobs_norm, list_item_from_page
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS equip_items (
@@ -52,6 +52,9 @@ CREATE TABLE IF NOT EXISTS equip_weapon_skills (
     horizon TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_ews_cat ON equip_weapon_skills(category, position);
+-- Rows in equip_items that came from an item's own page (added by the user)
+-- rather than from a category table. Rebuilt with the lists.
+CREATE TABLE IF NOT EXISTS equip_added_keys (key TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS equip_details (
     title TEXT PRIMARY KEY,
     data TEXT NOT NULL,           -- ItemDetails as JSON
@@ -97,6 +100,13 @@ class ItemRow:
         return self.slot
 
 
+# Item pages the user added because the wiki's category tables leave them out.
+# Kept in user.db: it's the user's choice, and survives a rebuilt wiki.db.
+USER_SCHEMA = """
+CREATE TABLE IF NOT EXISTS equipment_added (title TEXT PRIMARY KEY, added_at TEXT NOT NULL);
+"""
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -125,12 +135,63 @@ def _row(r: sqlite3.Row) -> ItemRow:
 class EquipmentStore:
     """``db`` must have the user database attached as ``u`` (for overrides)."""
 
-    def __init__(self, db: Database):
+    def __init__(self, db: Database, user_db: Database | None = None):
         self.db = db
+        self.user_db = user_db
         db.add_schema(SCHEMA)
+        if user_db is not None:
+            user_db.add_schema(USER_SCHEMA)
 
     # ----------------------------------------------------------------- lists
-    def replace_list_items(self, items: list[ListItem], weapon_skills: list[WeaponSkill] | None = None) -> int:
+    @staticmethod
+    def _insert(con, it: ListItem) -> None:
+        con.execute(
+            "INSERT OR REPLACE INTO equip_items VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (it.key, it.name, it.title, it.category, it.kind, it.slot, it.weapon_type,
+             it.shield_type, it.level, it.level_text, it.jobs, jobs_norm(it.jobs),
+             it.damage, it.delay, it.dps, it.stats, it.horizon))
+
+    @staticmethod
+    def _page_item(con, title: str) -> ListItem | None:
+        row = con.execute("SELECT data FROM equip_details WHERE title = ?", (title,)).fetchone()
+        if row is None:
+            return None
+        known = set(ItemDetails.__dataclass_fields__)
+        details = ItemDetails(**{k: v for k, v in json.loads(row[0]).items() if k in known})
+        return list_item_from_page(title, details)
+
+    # ------------------------------------------------- items added by the user
+    def added_titles(self) -> list[str]:
+        if self.user_db is None:
+            return []
+        return self.user_db.call(lambda con: [r[0] for r in con.execute(
+            "SELECT title FROM equipment_added ORDER BY added_at")])
+
+    def add_from_page(self, title: str, details: ItemDetails, lastmod: str | None) -> tuple[str, bool] | None:
+        """Store an item page the user asked for and put the item in the list.
+        Returns (item key, True if the lists already had it), or None if the
+        page isn't a weapon or piece of armor."""
+        li = list_item_from_page(title, details)
+        if li is None:
+            return None
+
+        def q(con):
+            con.execute("INSERT OR REPLACE INTO equip_details VALUES (?,?,?,?,?)",
+                        (title, json.dumps(details.to_dict()), int(details.wiki_out_of_era), lastmod, _now()))
+            listed = con.execute("SELECT 1 FROM equip_items WHERE key = ? AND key NOT IN "
+                                 "(SELECT key FROM equip_added_keys)", (li.key,)).fetchone() is not None
+            if not listed:
+                self._insert(con, li)
+                con.execute("INSERT OR IGNORE INTO equip_added_keys VALUES (?)", (li.key,))
+            return listed
+        listed = self.db.call(q)
+        if not listed:
+            self.user_db.call(lambda con: con.execute(
+                "INSERT OR IGNORE INTO equipment_added VALUES (?,?)", (title, _now())))
+        return li.key, listed
+
+    def replace_list_items(self, items: list[ListItem], weapon_skills: list[WeaponSkill] | None = None,
+                           added_titles: list[str] | None = None) -> int:
         def q(con):
             if weapon_skills is not None:
                 con.execute("DELETE FROM equip_weapon_skills")
@@ -151,6 +212,14 @@ class EquipmentStore:
                      it.shield_type, it.level, it.level_text, it.jobs, jobs_norm(it.jobs),
                      it.damage, it.delay, it.dps, it.stats, it.horizon),
                 )
+            # Items the user added from their own pages, unless a table now lists them.
+            con.execute("DELETE FROM equip_added_keys")
+            for title in added_titles or []:
+                li = self._page_item(con, title)
+                if li is not None and li.key not in seen:
+                    seen.add(li.key)
+                    self._insert(con, li)
+                    con.execute("INSERT OR IGNORE INTO equip_added_keys VALUES (?)", (li.key,))
             # Details for pages no longer listed anywhere are dropped.
             con.execute("DELETE FROM equip_details WHERE title NOT IN "
                         "(SELECT title FROM equip_items WHERE title IS NOT NULL)")
@@ -165,6 +234,12 @@ class EquipmentStore:
                 "INSERT OR REPLACE INTO equip_details VALUES (?,?,?,?,?)",
                 (title, json.dumps(details.to_dict()), int(details.wiki_out_of_era), lastmod, _now()),
             )
+            # An item added from its own page follows that page's changes.
+            added = con.execute("SELECT i.key FROM equip_items i JOIN equip_added_keys a ON a.key = i.key "
+                                "WHERE i.title = ?", (title,)).fetchone()
+            li = list_item_from_page(title, details) if added else None
+            if li is not None and li.key == added[0]:
+                self._insert(con, li)
         self.db.call(q)
 
     def get_details(self, title: str) -> dict | None:

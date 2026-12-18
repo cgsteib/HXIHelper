@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from urllib.parse import quote, unquote, urlencode
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 from aiohttp import web
 
+from ... import WIKI_BASE
 from ...jobs import JobPaused
 from ...userdata import item_key
 from ...web.render import record_pages, render
@@ -48,7 +49,7 @@ class EquipmentModule(Module):
 
     def __init__(self, ctx):
         super().__init__(ctx)
-        self.store = EquipmentStore(ctx.wiki_db)
+        self.store = EquipmentStore(ctx.wiki_db, ctx.user_db)
         self._in_flight: dict[str, asyncio.Task] = {}
         self._background_current: str | None = None
 
@@ -78,7 +79,8 @@ class EquipmentModule(Module):
             fetched.append((title, sitemap.get(title), revision_id(resp.text)))
         if not items:
             raise WikiUnavailable("No weapons or armor could be read from the wiki.")
-        count = await asyncio.to_thread(self.store.replace_list_items, items, weapon_skills)
+        added = await asyncio.to_thread(self.store.added_titles)
+        count = await asyncio.to_thread(self.store.replace_list_items, items, weapon_skills, added)
         await record_pages(self.ctx, fetched)
         msg = f"{count:,} weapons and armor"
         if missing:
@@ -193,7 +195,64 @@ class EquipmentModule(Module):
             web.get("/equipment/item/{key}", self.item),
             web.get("/api/equipment/item/{key}/status", self.item_status),
             web.post("/api/equipment/item/{key}/era", self.set_era),
+            web.post("/api/equipment/add-from-wiki", self.add_from_wiki),
         ]
+
+    # ------------------------------------- items missing from the wiki tables
+    def title_from_link(self, text: str) -> str:
+        """The page title from a wiki URL the user pasted (or a page name).
+        Raises ValueError with a message for the user."""
+        text = (text or "").strip()
+        if not text:
+            raise ValueError("Paste the address of the item's wiki page.")
+        if "://" in text or text.startswith(("horizonffxi.wiki", "www.horizonffxi.wiki")):
+            parts = urlsplit(text if "://" in text else "https://" + text)
+            ours = urlsplit(self.ctx.client.base_url or WIKI_BASE)
+            if parts.hostname not in (ours.hostname, "horizonffxi.wiki", "www.horizonffxi.wiki"):
+                raise ValueError("That address isn't on the HorizonXI wiki (horizonffxi.wiki).")
+            if parts.query or parts.path.startswith("/w/"):
+                raise ValueError("Use the item page's plain address, like https://horizonffxi.wiki/Novia_Earring.")
+            text = unquote(parts.path.lstrip("/"))
+        title = text.split("#")[0].strip().replace(" ", "_")
+        if not title or ":" in title.split("/")[0] and title.split(":")[0] in (
+                "Category", "File", "Special", "Template", "Help", "User", "Talk", "HorizonXI_Wiki", "Module"):
+            raise ValueError("That's not an item page.")
+        return title
+
+    async def add_from_wiki(self, request: web.Request):
+        """Download one item page the user pasted and add the item (spec §5.2)."""
+        body = await request.json()
+        try:
+            title = self.title_from_link(body.get("url", ""))
+        except ValueError as exc:
+            raise web.HTTPBadRequest(text=str(exc)) from None
+        known = await asyncio.to_thread(self.store.get_item, item_key(title.replace("_", " ")))
+        if known is not None and known.title:
+            return web.json_response({"key": known.key, "name": known.name, "url": item_url(known.key),
+                                      "existed": True})
+        try:
+            resp = await self.ctx.client.get(title, ON_DEMAND)
+        except DisallowedByRobots:
+            raise web.HTTPBadRequest(text="The wiki's robots.txt doesn't allow downloading that page.") from None
+        except WikiUnavailable:
+            raise web.HTTPServiceUnavailable(text="The wiki isn't responding right now. Try again in a minute.") \
+                from None
+        if resp.status == 404:
+            raise web.HTTPBadRequest(text=f"The wiki has no page called \"{title.replace('_', ' ')}\".")
+        if not resp.ok:
+            raise web.HTTPServiceUnavailable(text=f"The wiki answered with an error ({resp.status}). Try again later.")
+        details = await asyncio.to_thread(parse_item_page, resp.text)
+        lastmod = await asyncio.to_thread(self.store.sitemap_lastmod, title)
+        result = await asyncio.to_thread(self.store.add_from_page, title, details, lastmod)
+        if result is None:
+            raise web.HTTPBadRequest(text="That page isn't a weapon or piece of armor "
+                                          "(its Statistics box shows no equipment slot).")
+        await record_pages(self.ctx, [(title, lastmod, details.revision_id)])
+        key, existed = result
+        row = await asyncio.to_thread(self.store.get_item, key)
+        log.info("Added %s from its wiki page", title)
+        return web.json_response({"key": key, "name": row.name if row else title, "url": item_url(key),
+                                  "slot": row.slot if row else None, "existed": existed})
 
     async def index(self, request: web.Request):
         q = request.query

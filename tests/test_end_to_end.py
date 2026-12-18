@@ -26,6 +26,8 @@ PAGES = {
     "/Bronze_Sword": "equipment/Bronze_Sword.html",
     "/Emperor_Hairpin": "equipment/Emperor_Hairpin.html",
     "/Conqueror": "equipment/Conqueror.html",
+    # Not in any category table: added by pasting its wiki address (v0.2.3)
+    "/Novia_Earring": "equipment/Novia_Earring.html",
     # Jobs (spec §5.4)
     "/Category:Jobs": "jobs/Category_Jobs.html",
     "/Warrior": "jobs/Warrior.html",

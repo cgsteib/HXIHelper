@@ -15,6 +15,8 @@ you use it in your web browser. It collects game reference data from the
 - **Jobs:** a grid of every job with its picture from the wiki. For every job, its abilities, traits and spells (with level, MP, casting time and element),
   weapons ordered by skill rank (each a collapsible panel with a link to the weapons it can use and that type's weapon skills), the full
   skill-cap table, merits with their point costs, and pet commands for Summoner, Beastmaster and Puppetmaster.
+- **Missing items:** the wiki's tables leave a few items out. Paste an item's wiki page address
+  into **Missing an item?** (on Weapons / Armor, or in a character's gear search) to add it.
 - **Profile:** your characters, with each job's level, general and job merits, the gear they own
   (add it from a gear slot or with **I have this** on any item page) and named gearsets built
   from that gear.

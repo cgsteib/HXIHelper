@@ -513,3 +513,50 @@ def parse_item_page(html: str) -> ItemDetails:
     d.craftable_on_wiki = bool(section_nodes(soup, "Synthesis_Recipes"))
     d.wiki_out_of_era, d.era_reason = detect_out_of_era(soup, categories(soup))
     return d
+
+
+# The slot shown in an item page's Statistics box -> (kind, category, slot, weapon type).
+_PAGE_ARMOR = {
+    "head": ("Head", "Head"), "body": ("Body", "Body"), "hands": ("Hands", "Hands"), "legs": ("Legs", "Legs"),
+    "feet": ("Feet", "Feet"), "neck": ("Neck", "Neck"), "waist": ("Waist", "Waist"), "back": ("Back", "Back"),
+    "ear": ("Earrings", "Ear"), "ears": ("Earrings", "Ear"), "earring": ("Earrings", "Ear"),
+    "ring": ("Rings", "Ring"), "rings": ("Rings", "Ring"), "finger": ("Rings", "Ring"),
+    "shield": ("Shields", "Sub"), "sub": ("Shields", "Sub"),
+}
+
+
+def list_item_from_page(title: str, d: ItemDetails) -> ListItem | None:
+    """Build an item-list row from an item's own page, for items the wiki's
+    category tables leave out (spec §5.2: items added from a wiki page).
+    Returns None when the page doesn't describe a weapon or piece of armor."""
+    from . import RANGED_TYPES, WEAPON_TYPES
+
+    slot_text = (d.slot_text or "").strip()
+    name = title.replace("_", " ").strip()
+    stats = list(d.stats)
+    damage = delay = None
+    dps = None
+    if stats and (m := re.match(r"DMG:\s*(\d+)\s+Delay:\s*(\d+)\s*(.*)$", stats[0])):
+        damage, delay = int(m.group(1)), int(m.group(2))
+        stats[0] = m.group(3).strip()
+        stats = [x for x in stats if x]
+    for line in d.extra:
+        if m := re.match(r"Damage Per Second:\s*([\d.]+)", line):
+            dps = float(m.group(1))
+    common = dict(name=name, title=title, level=d.level, level_text=str(d.level) if d.level is not None else "",
+                  jobs=d.jobs, damage=damage, delay=delay, dps=dps, stats="\n".join(stats),
+                  horizon=d.horizon_changes)
+    by_type = {v.lower(): (cat, v) for cat, v in WEAPON_TYPES.items()}
+    key = slot_text.lower()
+    if key in by_type:
+        category, weapon_type = by_type[key]
+        slot = "Ranged" if category in RANGED_TYPES else "Main"
+        return ListItem(category=category, kind="weapon", slot=slot, weapon_type=weapon_type, **common)
+    if key in ("ammo", "ammunition"):
+        return ListItem(category="Throwing", kind="weapon", slot="Ammo", **common)
+    if key in ("range", "ranged"):
+        return ListItem(category="Marksmanship", kind="weapon", slot="Ranged", **common)
+    if key in _PAGE_ARMOR:
+        category, slot = _PAGE_ARMOR[key]
+        return ListItem(category=category, kind="armor", slot=slot, **common)
+    return None
