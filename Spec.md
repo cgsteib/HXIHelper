@@ -31,7 +31,7 @@ into this spec before it is implemented.
 | Weapons / Armor | Built | Equipment details, stats and how to obtain each item (see §5.2) |
 | Fishing | Built | Every fish with its skill level, where to catch it, bait and rods (see §5.3) |
 | Jobs | Built (v0.2.0; layout changes in v0.2.1 and v0.2.2) | Each job's abilities, traits, spells, weapons and weapon skills (see §5.4) |
-| Profile | Built (v0.2.2) | The user's characters: jobs and levels, merits, owned gear and gearsets (see §5.5) |
+| Profile | Built (v0.2.2; layout v0.2.5; stat totals v0.2.6; weapon-skill suggestions v0.3.0) | The user's characters: jobs and levels, merits, owned gear and gearsets (see §5.5) |
 
 App-wide features that every module gets are described in §5.0: private notes, the out-of-era
 flag, and sortable tables.
@@ -95,6 +95,26 @@ flag, and sortable tables.
     re-fetches them.
   - The HTTP `Last-Modified` header is **not** used. It reflects when the wiki's cache rendered the
     page, not when it was edited.
+- **Export / Import of the wiki data** *(v0.3.0)*: an **⇩ Export** button to the right of
+  **⟳ Update** opens a small menu:
+  - **Export wiki data** downloads everything HXIHelper has from the wiki as one file,
+    `HXIHelper-wiki-data-<date>.hxidata`: recipes, fish, weapons and armor with their item pages,
+    weapon skills, jobs and their pages, job pictures, and the page dates. It's a compressed copy
+    of `wiki.db`, taken as a consistent snapshot, so it's safe while downloads are running. The
+    user's own data (characters, notes, out-of-era choices, settings) is never included.
+  - **Import wiki data…** loads such a file in place of this copy's wiki data. It asks first, then
+    stops any download in progress and replaces the wiki tables in one step. A failed import
+    changes nothing. The user's own data is untouched.
+  - A fresh install's start page also offers **Load from an export file**, as an alternative to
+    the long first download.
+  - Because the page dates come with the data, an Update after an import downloads only pages
+    edited since the export was made. Downloads that were still pending in the export carry on in
+    the background.
+  - Items the user added from their wiki page (§5.2) stay: they're put back after an import, and
+    any whose page isn't in the file is downloaded again.
+  - The file is checked before anything is replaced: something that isn't an HXIHelper export, or
+    a damaged one, is refused with a message. An export from a newer version imports the tables
+    and columns this version knows; an older export leaves tables it doesn't have as they are.
 - **Background jobs:** long tasks such as a wiki refresh run on the server as background jobs. The
   browser can follow their progress and cancel them. A job keeps running if the page is closed or
   reloaded. A failed or cancelled refresh leaves the existing data unchanged.
@@ -102,7 +122,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.2.6 (the owner asked for gearset stat totals as the next patch version, §5.5). The version number changes only when the owner
+- **Versioning:** the app is at version 0.3.0 (the owner named it for Export / Import and weapon-skill gearset suggestions). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -513,6 +533,35 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
       "HorizonXI specific changes" marker, descriptions like "Enhances … spells". Where it gives
       HorizonXI's value and then retail's ("Accuracy +8 Accuracy +5 in Retail"), only
       HorizonXI's counts.
+  - *(v0.3.0)* **Suggest gear**, on the gearset page: a place for buttons that suggest a set. The
+    first is **Weapon skill…**:
+    1. Pick a **weapon**, from the gearset's job's weapon types (best skill rank first), then one
+       of that weapon's **weapon skills**. Each weapon skill shows its description, modifiers and
+       skillchain. It also notes anything that may stop the character using it yet: a skill level
+       above the job's skill cap at its current level, a different main or support job needed, a
+       quest, or a specific weapon (relic and mythic weapon skills). Any of them can still be
+       picked.
+    2. **Suggest gear** looks at the character's **own gear only**, usable by the job at its
+       current level, and suggests a piece for each slot. Pieces are compared by what they add to
+       that weapon skill:
+       - its modifiers at their percentage (STR 30% → each STR counts 0.3);
+       - for physical skills, Attack ×0.12 and Accuracy ×0.08 (Ranged Attack / Ranged Accuracy
+         for archery, marksmanship and throwing);
+       - for elemental skills (the description says "elemental"), Magic Attack Bonus ×1 and Magic
+         Accuracy ×0.1;
+       - the weapon's DMG ×1 (×0.5 for elemental skills).
+       The page shows these weights and says it's a rule of thumb for sorting the user's gear, not
+       a damage calculation.
+    3. The **preview** lists every slot with the suggested piece, what it adds, and what's in the
+       set now. Where several owned pieces could work, a list lets the user choose; it also offers
+       "Keep <current piece>" and "Leave empty". Slots where nothing owned helps say so. Changed
+       slots are marked.
+       - The weapon goes in Main (Ranged for ranged weapon skills); for a relic or mythic weapon
+         skill, only the named weapon.
+       - With a two-handed weapon, Sub stays empty.
+       - Two ears and two rings never use more copies than the character owns.
+    4. **Use this gear** saves the chosen pieces into the gearset in one step. Slots set to
+       "Keep" stay as they are, and if any piece can't go in its slot, nothing is saved.
   - Problems are flagged on the slot instead of blocking: an item the job can't equip, one above
     the job's level, gear the character no longer owns.
 - Private notes work on the Profile tab, each character and each gearset.
@@ -599,6 +648,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-17 | v0.3.0: Export / Import of the wiki data (Export menu next to Update, plus "Load from an export file" on a fresh install's start page); weapon-skill gearset suggestions from the character's own gear, with a per-slot choice and one-step apply | Owner request; owner chose own gear only, and Import in the Export menu + start page |
 | 2026-12-17 | v0.2.6: total stats of a gearset's equipped pieces at the top right of the gearset page, gains green and losses red. Situation-only bonuses are listed apart, not added; weapon DMG and Delay aren't summed | Owner request (next patch version) |
 | 2026-12-17 | v0.2.5: compact profile page from the design mockup: summary chips, job tiles with an editor row, merit meters, two columns, one-line gear and gearset rows | Owner approved the mockup ("implement this as the next patch version") |
 | 2026-12-17 | v0.2.4: a character's gear is shown as one tab per item slot. The slot tabs replace the separate row of slot buttons, and each tab has its own search for adding gear | Owner request; version named by the owner |

@@ -359,3 +359,25 @@ input[type=number] { font: inherit; width: 4.2rem; padding: .2rem .3rem; border:
   .stat.pos dd { color: #5cc77e; }
   .stat.neg dd { color: #ff8a80; }
 }
+
+/* Export / Import menu (v0.3.0) */
+.menu { position: relative; }
+.menu > summary { list-style: none; display: inline-block; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu-panel { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 20; width: 22rem; background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, .12); padding: .3rem; }
+.menu-item { font: inherit; display: flex; flex-direction: column; gap: .15rem; width: 100%; text-align: left; padding: .55rem .7rem;
+  border: 0; background: none; color: var(--ink); border-radius: 6px; cursor: pointer; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--row-alt); text-decoration: none; }
+
+/* Suggest gear for a weapon skill (v0.3.0) */
+.autogen { margin-bottom: 1rem; }
+.autogen-buttons { display: flex; gap: .5rem; flex-wrap: wrap; }
+.ws-wizard { margin-top: .5rem; }
+.ws-pickers select { max-width: 22rem; }
+.ws-info p { margin: .5rem 0 0; }
+.ws-result { margin-top: .6rem; }
+.ws-table select { font: inherit; max-width: 26rem; padding: .2rem .3rem; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--ink); }
+.ws-table tr.ws-changed td:first-child { box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
+.ws-actions { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin-top: .6rem; }

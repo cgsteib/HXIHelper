@@ -1,0 +1,93 @@
+"""Export / Import of the wiki data between two copies of HXIHelper (spec §4, v0.3.0)."""
+
+import asyncio
+import gzip
+
+import aiohttp
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
+
+from hxihelper.config import AppPaths, Settings
+from hxihelper.refresh import start_update
+from hxihelper.web.app import build_context, create_app
+
+from .test_end_to_end import JOB_LISTS, FakeWiki, wait_job
+
+H = {"X-HXIHelper": "1"}
+
+
+def test_export_then_import_into_an_empty_copy(tmp_path):
+    async def run():
+        fake = FakeWiki()
+        wiki_app = web.Application()
+        wiki_app.router.add_get("/{tail:.*}", fake.handler)
+        wiki = TestServer(wiki_app, host="127.0.0.1")
+        await wiki.start_server()
+        base = str(wiki.make_url("")).rstrip("/")
+
+        async def app(name):
+            ctx = build_context(AppPaths(tmp_path / name), Settings(), wiki_base=base, min_delay=0)
+            client = TestClient(TestServer(create_app(ctx, background=False), host="127.0.0.1"))
+            await client.start_server()
+            return ctx, client
+
+        a_ctx, a = await app("a")
+        b_ctx, b = await app("b")
+        try:
+            # Copy A downloads everything, and its user adds a missing item from its page.
+            start_update(a_ctx)
+            assert (await wait_job(a_ctx, "update")).state == "done"
+            await wait_job(a_ctx, "equipment-details")
+            await wait_job(a_ctx, "jobs-details")
+            assert (await a.post("/api/equipment/add-from-wiki", json={"url": f"{base}/Novia_Earring"},
+                                 headers=H)).status == 200
+            r = await a.get("/api/wiki-data/export")
+            assert r.status == 200
+            assert r.headers["Content-Disposition"].startswith('attachment; filename="HXIHelper-wiki-data-')
+            data = await r.read()
+            assert gzip.decompress(data)[:16] == b"SQLite format 3\x00"
+
+            # Copy B has no wiki data, but its user already has a character.
+            assert "The database is empty" in await (await b.get("/")).text()
+            assert "Load from an export file" in await (await b.get("/")).text()
+            cid = (await (await b.post("/api/profiles", json={"name": "Bea"}, headers=H)).json())["id"]
+
+            async def upload(payload, name="x.hxidata", headers=H):
+                form = aiohttp.FormData()
+                form.add_field("file", payload, filename=name)
+                return await b.post("/api/wiki-data/import", data=form, headers=headers)
+
+            # Not an export: refused, nothing changed.
+            r = await upload(b"hello")
+            assert r.status == 400 and "isn't an HXIHelper export" in await r.text()
+            r = await upload(gzip.compress(b"not a database"))
+            assert r.status == 400
+            assert (await upload(data, headers={})).status == 403        # the usual write protection
+
+            fake.hits.clear()
+            r = await upload(data)
+            assert r.status == 200, await r.text()
+            body = await r.json()
+            assert body["ok"] and body["exported_at"] and body["tables"]["equip_items"] > 0
+            assert fake.hits == []                                       # nothing downloaded to import
+
+            home = await (await b.get("/")).text()
+            assert "The database is empty" not in home
+            assert "Bronze Sword" in await (await b.get("/equipment?q=bronze")).text()
+            assert "Novia Earring" in await (await b.get("/equipment?q=novia")).text()
+            assert "Berserk" in await (await b.get("/jobs/WAR")).text()
+            assert (await b.get("/jobs/icon/WAR")).status == 200
+            assert "Bea" in await (await b.get(f"/profile/{cid}")).text()  # the user's own data is untouched
+
+            # The page dates came along: an Update in B only re-reads the list pages.
+            fake.hits.clear()
+            start_update(b_ctx)
+            assert (await wait_job(b_ctx, "update")).state == "done"
+            await wait_job(b_ctx, "equipment-details")
+            await wait_job(b_ctx, "jobs-details")
+            assert [h for h in fake.hits if not h.startswith(JOB_LISTS)] == []
+        finally:
+            await a.close()
+            await b.close()
+            await wiki.close()
+    asyncio.run(run())

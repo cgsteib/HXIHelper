@@ -214,6 +214,19 @@ class ProfilesStore:
             con.execute("UPDATE gearsets SET updated_at = ? WHERE id = ?", (_now(), gid))
         self.db.call(q)
 
+    def set_slots(self, gid: int, changes: dict) -> None:
+        """Several slots in one go; None empties a slot."""
+        assert all(sid in SLOT_LABEL for sid in changes)
+
+        def q(con):
+            for sid, key in changes.items():
+                if key:
+                    con.execute("INSERT OR REPLACE INTO gearset_items VALUES (?,?,?)", (gid, sid, key))
+                else:
+                    con.execute("DELETE FROM gearset_items WHERE gearset_id = ? AND slot = ?", (gid, sid))
+            con.execute("UPDATE gearsets SET updated_at = ? WHERE id = ?", (_now(), gid))
+        self.db.call(q)
+
     def counts(self) -> dict:
         return self.db.call(lambda con: {
             "characters": con.execute("SELECT COUNT(*) FROM characters").fetchone()[0],

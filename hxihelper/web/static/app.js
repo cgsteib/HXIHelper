@@ -258,4 +258,49 @@
         });
     });
   });
+
+  // Export / Import of the wiki data (spec §4, v0.3.0)
+  const importFile = document.getElementById("import-file");
+  const dataMenu = document.getElementById("data-menu");
+  document.addEventListener("click", (e) => {
+    if (dataMenu && dataMenu.open && !dataMenu.contains(e.target)) dataMenu.open = false;
+    const btn = e.target.closest('[data-action="import-data"]');
+    if (btn && importFile) {
+      if (dataMenu) dataMenu.open = false;
+      importFile.value = "";
+      importFile.click();
+    }
+  });
+  if (dataMenu) {
+    dataMenu.querySelector('a[href="/api/wiki-data/export"]').addEventListener("click", () => { dataMenu.open = false; });
+  }
+  if (importFile) {
+    importFile.addEventListener("change", () => {
+      const file = importFile.files[0];
+      if (!file) return;
+      if (!confirm(`Load the wiki data in "${file.name}"?\n\nIt replaces the recipes, fish, weapons and armor and jobs ` +
+                   "in this copy of HXIHelper, and any download in progress stops. Your characters, notes and settings stay as they are.")) return;
+      const box = document.getElementById("jobs");
+      const note = document.createElement("div");
+      note.className = "job running";
+      note.textContent = `Importing ${file.name}…`;
+      if (box) box.prepend(note);
+      const form = new FormData();
+      form.append("file", file);
+      fetch("/api/wiki-data/import", { method: "POST", headers: { "X-HXIHelper": "1" }, body: form })
+        .then(async (r) => {
+          if (!r.ok) throw new Error((await r.text()) || r.statusText);
+          return r.json();
+        })
+        .then((r) => {
+          const when = r.exported_at ? new Date(r.exported_at).toLocaleString() : "an unknown date";
+          alert(`Imported the wiki data exported on ${when}.\n\nClick Update now and then to get pages edited since; only those are downloaded.`);
+          location.reload();
+        })
+        .catch((err) => {
+          note.className = "job failed";
+          note.textContent = "Import failed: " + err.message;
+        });
+    });
+  }
 })();

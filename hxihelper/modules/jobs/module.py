@@ -281,6 +281,17 @@ class JobsModule(Module):
     async def job_merits(self, abbr: str) -> list[dict]:
         return await asyncio.to_thread(self.store.job_merits, abbr)
 
+    async def weapon_types(self, abbr: str) -> list[dict]:
+        """[{skill, rank, group, category, cap_at: {level: cap}}] for the job's weapons, best rank first."""
+        types = await asyncio.to_thread(self.store.weapon_types, abbr)
+        out = []
+        for t in types:
+            category = WEAPON_SKILL_CATEGORIES.get(t["skill"])
+            if category:
+                out.append({**t, "category": category})
+        out.sort(key=lambda t: rank_key(t["rank"]))
+        return out
+
     async def job_status(self, request: web.Request):
         abbr = request.match_info["abbr"].upper()
         missing = len(await asyncio.to_thread(self.store.pending_for_job, abbr))

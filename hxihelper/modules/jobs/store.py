@@ -266,6 +266,25 @@ class JobsStore:
         return self.db.call(lambda con: [dict(r) for r in con.execute(
             "SELECT grp, name, description FROM job_merits WHERE abbr = ? ORDER BY grp, position", (abbr,))])
 
+    def weapon_types(self, abbr: str) -> list[dict]:
+        """The job's weapon skills (melee and ranged) with rank and the skill cap at every level."""
+        def q(con):
+            r = con.execute("SELECT skills, caps FROM jobs WHERE abbr = ?", (abbr,)).fetchone()
+            if r is None:
+                return []
+            skills = json.loads(r["skills"] or "[]")
+            caps = json.loads(r["caps"] or "{}")
+            names = caps.get("skills", [])
+            out = []
+            for s_ in skills:
+                if s_.get("group") not in ("melee", "ranged"):
+                    continue
+                col = names.index(s_["skill"]) + 1 if s_["skill"] in names else None
+                by_level = {row[0]: row[col] for row in caps.get("rows", []) if col is not None and len(row) > col}
+                out.append({"skill": s_["skill"], "rank": s_.get("rank"), "group": s_["group"], "caps": by_level})
+            return out
+        return self.db.call(q)
+
     def spell_categories_known(self) -> bool:
         return self.db.call(lambda con: con.execute(
             "SELECT 1 FROM job_page_index WHERE kind = 'spell' LIMIT 1").fetchone() is not None)

@@ -26,6 +26,7 @@ from . import (
 )
 from .stats import total_stats
 from .store import ProfilesStore
+from .suggest import requirement_notes, score_item, weights_for
 
 log = logging.getLogger(__name__)
 
@@ -288,6 +289,9 @@ class ProfilesModule(Module):
             web.patch("/api/gearsets/{gid}", self.api_rename_gearset),
             web.delete("/api/gearsets/{gid}", self.api_delete_gearset),
             web.put("/api/gearsets/{gid}/slots/{slot}", self.api_set_slot),
+            web.put("/api/gearsets/{gid}/slots", self.api_set_slots),
+            web.get("/api/gearsets/{gid}/ws-options", self.api_ws_options),
+            web.post("/api/gearsets/{gid}/ws-suggest", self.api_ws_suggest),
             web.get("/api/gearsets/{gid}/candidates/{slot}", self.api_candidates),
         ]
 
@@ -307,8 +311,6 @@ class ProfilesModule(Module):
         except web.HTTPNotFound:
             return await self._not_found(request, "character")
         names = dict(self.job_names())
-        jobs = [{"abbr": a, "name": n, **char["jobs"][a]} for a, n in self.job_names() if a in char["jobs"]]
-        missing_jobs = [(a, n) for a, n in self.job_names() if a not in char["jobs"]]
         merits = await self._merit_view(char)
         equipment = self._equipment
         rows = await equipment.items_by_keys(list(char["items"])) if equipment else {}
@@ -488,6 +490,22 @@ class ProfilesModule(Module):
         await asyncio.to_thread(self.store.delete_gearset, gs["id"])
         return web.json_response({"ok": True, "url": f"/profile/{char['id']}#gearsets"})
 
+    async def _check_slot(self, char: dict, slots_after: dict, slot: str, key: str | None, rows: dict) -> None:
+        """Raise a 400 if ``key`` can't go in ``slot`` given the whole set ``slots_after``."""
+        if slot not in SLOT_LABEL:
+            raise _bad("Unknown slot.")
+        if not key:
+            return
+        if char["items"].get(key, 0) <= 0:
+            raise _bad("Only gear this character owns can go in a gearset.")
+        row = rows.get(key)
+        if row is None or (row.slot or "").lower() != SLOT_ITEM[slot].lower() and not (
+                slot == "sub" and (row.slot or "").lower() == "main" and row.weapon_type in ONE_HANDED):
+            raise _bad(f"That item doesn't go in {SLOT_LABEL[slot]}.")
+        used = sum(1 for k in slots_after.values() if k == key)
+        if used > char["items"][key]:
+            raise _bad(f"You have {char['items'][key]} of {row.name}, but the set uses it {used} times.")
+
     async def api_set_slot(self, request: web.Request):
         char, gs = await self._gearset(request)
         slot = request.match_info["slot"]
@@ -495,18 +513,143 @@ class ProfilesModule(Module):
             raise _bad("Unknown slot.")
         body = await request.json()
         key = (body.get("key") or "").strip().lower() or None
-        if key:
-            if char["items"].get(key, 0) <= 0:
-                raise _bad("Only gear this character owns can go in a gearset.")
-            row = (await self._equipment.items_by_keys([key])).get(key)
-            if row is None or (row.slot or "").lower() != SLOT_ITEM[slot].lower() and not (
-                    slot == "sub" and (row.slot or "").lower() == "main" and row.weapon_type in ONE_HANDED):
-                raise _bad(f"That item doesn't go in {SLOT_LABEL[slot]}.")
-            used = sum(1 for s, k in gs["slots"].items() if k == key and s != slot)
-            if used >= char["items"][key]:
-                raise _bad(f"You have {char['items'][key]} of {row.name}, and it's already used in this gearset.")
+        after = {**gs["slots"], slot: key} if key else {k: v for k, v in gs["slots"].items() if k != slot}
+        rows = await self._equipment.items_by_keys([key]) if key else {}
+        await self._check_slot(char, after, slot, key, rows)
         await asyncio.to_thread(self.store.set_slot, gs["id"], slot, key)
         return web.json_response({"ok": True})
+
+    async def api_set_slots(self, request: web.Request):
+        """Several slots at once (applying a suggested gearset). All checked before any is saved."""
+        char, gs = await self._gearset(request)
+        body = await request.json()
+        changes = body.get("slots")
+        if not isinstance(changes, dict) or not changes:
+            raise _bad("Nothing to change.")
+        changes = {str(sid): ((str(k).strip().lower() or None) if k else None) for sid, k in changes.items()}
+        after = dict(gs["slots"])
+        for sid, key in changes.items():
+            if key:
+                after[sid] = key
+            else:
+                after.pop(sid, None)
+        rows = await self._equipment.items_by_keys([k for k in changes.values() if k])
+        for sid, key in changes.items():
+            await self._check_slot(char, after, sid, key, rows)
+        await asyncio.to_thread(self.store.set_slots, gs["id"], changes)
+        return web.json_response({"ok": True})
+
+    # ------------------------------------------- suggest a weapon-skill set
+    async def api_ws_options(self, request: web.Request):
+        """The job's weapon types and each type's weapon skills, with why one may not be usable yet."""
+        char, gs = await self._gearset(request)
+        job, level = gs["abbr"], char["jobs"].get(gs["abbr"], {}).get("level", MIN_LEVEL)
+        job_name = dict(self.job_names()).get(job, job)
+        types = await self._jobs.weapon_types(job) if self._jobs else []
+        out = []
+        for t in types:
+            cap = t["caps"].get(level) if t["caps"] else None
+            skills = []
+            for ws in await self._equipment.weapon_skills(t["category"]):
+                req = requirement_notes(ws.requirements, job_name, cap)
+                skills.append({"name": ws.name, "requirements": ws.requirements, "description": ws.description,
+                               "modifiers": ws.modifiers, "skillchain": ws.skillchain, **req})
+            out.append({"skill": t["skill"], "category": t["category"], "rank": t["rank"], "cap": cap,
+                        "weapon_skills": skills})
+        return web.json_response({"job": job, "level": level, "types": out})
+
+    async def api_ws_suggest(self, request: web.Request):
+        char, gs = await self._gearset(request)
+        body = await request.json()
+        category, ws_name = str(body.get("category", "")), str(body.get("ws", ""))
+        job = gs["abbr"]
+        types = {t["category"]: t for t in (await self._jobs.weapon_types(job) if self._jobs else [])}
+        if category not in types:
+            raise _bad(f"{job} can't use that weapon type.")
+        ws = next((w for w in await self._equipment.weapon_skills(category) if w.name == ws_name), None)
+        if ws is None:
+            raise _bad("Unknown weapon skill.")
+        result = await self._suggest(char, gs, types[category], ws)
+        return web.json_response(result)
+
+    async def _suggest(self, char: dict, gs: dict, wtype: dict, ws) -> dict:
+        equipment = self._equipment
+        job, level = gs["abbr"], char["jobs"].get(gs["abbr"], {}).get("level", MIN_LEVEL)
+        job_name = dict(self.job_names()).get(job, job)
+        weights = weights_for({"modifiers": ws.modifiers, "description": ws.description}, wtype["category"])
+        req = requirement_notes(ws.requirements, job_name, wtype["caps"].get(level) if wtype["caps"] else None)
+        owned = list(char["items"])
+        current_rows = await equipment.items_by_keys(list(gs["slots"].values()))
+        pools: dict[str, list] = {}
+
+        async def pool(item_slot: str) -> list:
+            if item_slot not in pools:
+                pools[item_slot] = await equipment.slot_items(
+                    [item_slot], job=job, max_level=level, keys=owned, show_out_of_era=True, limit=500)
+            return pools[item_slot]
+
+        weapon_sid = "range" if weights["ranged"] else "main"
+        notes: dict[str, str] = {}
+
+        def choice(row, count_dmg):
+            score, adds = score_item(row, weights, count_dmg)
+            return {"key": row.key, "name": row.name, "level": row.level, "score": score, "adds": adds,
+                    "qty": char["items"].get(row.key, 0)}
+
+        # The weapon: owned weapons of this type the job can use (and the named one, for relic skills).
+        weapons = []
+        for item_slot in (["Ranged", "Ammo"] if wtype["category"] == "Throwing" else [SLOT_ITEM[weapon_sid]]):
+            for r in await pool(item_slot):
+                if r.weapon_type == wtype["skill"] and (not req["equip"] or r.name in req["equip"]):
+                    weapons.append(r)
+        weapon_choices = sorted((choice(r, True) for r in weapons), key=lambda c: -c["score"])
+        if not weapon_choices:
+            notes[weapon_sid] = (f"You don't own {' or '.join(req['equip'])}." if req["equip"] else
+                                 f"No {wtype['skill'].lower()} this character owns can be used by {job} {level}.")
+
+        slots = []
+        taken: dict[str, int] = {}
+        best_main = None
+        for sid, label, item_slot in GEAR_SLOTS:
+            cur_key = gs["slots"].get(sid)
+            cur = current_rows.get(cur_key) if cur_key else None
+            entry = {"slot": sid, "label": label, "note": notes.get(sid, ""),
+                     "current": {"key": cur_key, "name": cur.name if cur else cur_key} if cur_key else None}
+            if sid == weapon_sid:
+                choices = weapon_choices
+            elif sid == "main" and weights["ranged"]:
+                choices = []
+                entry["note"] = "Unchanged: the weapon skill uses the ranged weapon."
+            elif sid == "sub" and best_main is not None and best_main.weapon_type in TWO_HANDED:
+                choices = []
+                entry["note"] = f"{best_main.name} is two-handed, so Sub stays empty."
+            elif wtype["category"] == "Throwing" and sid in ("range", "ammo") and weapon_choices:
+                choices = weapon_choices if sid == weapon_sid else []
+            else:
+                rows = [r for r in await pool(item_slot) if not (r.weapon_type and sid in ("main", "sub"))]
+                choices = sorted((choice(r, weights["ranged"] and sid == "ammo") for r in rows),
+                                 key=lambda c: -c["score"])
+            # Two ears and two rings: don't suggest more copies than owned.
+            pick = None
+            for c in choices:
+                if c["score"] <= 0 and sid != weapon_sid:
+                    break
+                if taken.get(c["key"], 0) < c["qty"]:
+                    pick = c
+                    break
+            if pick:
+                taken[pick["key"]] = taken.get(pick["key"], 0) + 1
+                if sid == "main":
+                    best_main = next((r for r in weapons if r.key == pick["key"]), None)
+            entry["choices"] = [c for c in choices if c["score"] > 0 or sid == weapon_sid][:8]
+            if pick and pick not in entry["choices"]:
+                entry["choices"].insert(0, pick)
+            entry["pick"] = pick["key"] if pick else ("__keep__" if cur_key else "")
+            slots.append(entry)
+        return {"ws": {"name": ws.name, "modifiers": ws.modifiers, "description": ws.description,
+                       "skillchain": ws.skillchain, "notes": req["notes"]},
+                "weapon": wtype["skill"], "weights": weights["explain"], "magical": weights["magical"],
+                "slots": slots}
 
     async def api_candidates(self, request: web.Request):
         char, gs = await self._gearset(request)

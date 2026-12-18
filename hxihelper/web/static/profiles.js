@@ -304,6 +304,124 @@
     picker.querySelector(".picker-all").addEventListener("change", load);
   }
 
+  // ---------------------------------- gearset page: suggest for a weapon skill (v0.3.0)
+  const autogen = document.getElementById("autogen");
+  if (autogen && gearset) {
+    const gid = gearset.dataset.gid;
+    const wizard = autogen.querySelector(".ws-wizard");
+    const typeSel = autogen.querySelector(".ws-type");
+    const wsSel = autogen.querySelector(".ws-name");
+    const info = autogen.querySelector(".ws-info");
+    const result = autogen.querySelector(".ws-result");
+    let options = null;
+    let suggestion = null;
+
+    function currentType() { return options.types.find((t) => t.category === typeSel.value); }
+    function currentWs() { const t = currentType(); return t && t.weapon_skills.find((w) => w.name === wsSel.value); }
+    function showWsInfo() {
+      const ws = currentWs();
+      if (!ws) { info.innerHTML = ""; return; }
+      const mods = ws.modifiers.length ? ws.modifiers.join(", ") : "none listed";
+      info.innerHTML = `<p><strong>${esc(ws.name)}</strong>: ${esc(ws.description)} <span class="muted">Modifiers: ${esc(mods)}` +
+        (ws.skillchain.length ? ` · Skillchain: ${esc(ws.skillchain.join(", "))}` : "") + `</span></p>` +
+        (ws.notes.length ? `<p class="warn-text">${esc(ws.notes.join("; "))}.</p>` : "");
+    }
+    function fillWs() {
+      const t = currentType();
+      wsSel.innerHTML = t.weapon_skills.map((w) =>
+        `<option value="${esc(w.name)}">${esc(w.name)}${w.usable && !w.notes.length ? "" : " (" + esc(w.notes[0] || "") + ")"}</option>`).join("");
+      const firstUsable = t.weapon_skills.slice().reverse().find((w) => w.usable && !w.notes.some((n) => n.startsWith("needs skill")));
+      if (firstUsable) wsSel.value = firstUsable.name;
+      result.hidden = true;
+      showWsInfo();
+    }
+    autogen.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === "ws-start") {
+        wizard.hidden = !wizard.hidden;
+        btn.setAttribute("aria-expanded", String(!wizard.hidden));
+        if (!wizard.hidden && !options) {
+          info.textContent = "Loading…";
+          fetch(`/api/gearsets/${gid}/ws-options`).then((r) => r.json()).then((data) => {
+            options = data;
+            if (!data.types.length) {
+              info.innerHTML = '<p class="muted">No weapons are known for this job yet. Click ⟳ Update to download the job pages.</p>';
+              return;
+            }
+            typeSel.innerHTML = data.types.map((t) =>
+              `<option value="${esc(t.category)}">${esc(t.skill)} (rank ${esc(t.rank || "?")})</option>`).join("");
+            fillWs();
+          });
+        }
+      } else if (action === "ws-cancel") {
+        wizard.hidden = true;
+        autogen.querySelector('[data-action="ws-start"]').setAttribute("aria-expanded", "false");
+      } else if (action === "ws-suggest") {
+        const ws = currentWs();
+        if (!ws) return;
+        btn.disabled = true;
+        api("POST", `/api/gearsets/${gid}/ws-suggest`, { category: typeSel.value, ws: ws.name })
+          .then((data) => { suggestion = data; renderSuggestion(); })
+          .catch((err) => flash(err.message))
+          .finally(() => { btn.disabled = false; });
+      } else if (action === "ws-apply") {
+        const changes = {};
+        result.querySelectorAll("select.ws-pick").forEach((sel) => {
+          const slot = suggestion.slots.find((s) => s.slot === sel.dataset.slot);
+          const now = slot.current ? slot.current.key : "";
+          if (sel.value === "__keep__" || sel.value === now) return;
+          changes[slot.slot] = sel.value || null;
+        });
+        if (!Object.keys(changes).length) { flash("Nothing to change: every slot is set to keep what's there."); return; }
+        btn.disabled = true;
+        api("PUT", `/api/gearsets/${gid}/slots`, { slots: changes }).then(reload)
+          .catch((err) => { flash(err.message); btn.disabled = false; });
+      }
+    });
+    typeSel.addEventListener("change", fillWs);
+    wsSel.addEventListener("change", () => { result.hidden = true; showWsInfo(); });
+
+    function addsFor(slot, key) {
+      const c = slot.choices.find((x) => x.key === key);
+      return c ? (c.adds.length ? c.adds.join(", ") : "nothing this weapon skill uses") : "";
+    }
+    function renderSuggestion() {
+      result.hidden = false;
+      result.querySelector(".ws-weights").textContent =
+        `How pieces are compared for ${suggestion.ws.name}: ${suggestion.weights.join(", ")}. ` +
+        "A rule of thumb for sorting your own gear, not a damage calculation.";
+      result.querySelector("tbody").innerHTML = suggestion.slots.map((s) => {
+        const opts = [];
+        if (s.current) opts.push(`<option value="__keep__">Keep ${esc(s.current.name)}</option>`);
+        s.choices.forEach((c) => opts.push(
+          `<option value="${esc(c.key)}">${esc(c.name)}${c.level != null ? " · Lv. " + c.level : ""} · score ${c.score}</option>`));
+        opts.push('<option value="">Leave empty</option>');
+        const now = s.current ? s.current.key : "";
+        const changed = s.pick !== "__keep__" && s.pick !== now;
+        const control = (!s.choices.length && !s.current)
+          ? `<span class="muted small">${esc(s.note || "Nothing this character owns for this slot helps.")}</span>`
+          : `<select class="ws-pick" data-slot="${esc(s.slot)}" aria-label="${esc(s.label)}">${opts.join("")}</select>
+             ${s.note ? `<div class="small muted">${esc(s.note)}</div>` : ""}`;
+        return `<tr class="${changed ? "ws-changed" : ""}"><td class="nowrap">${esc(s.label)}</td>
+          <td>${control}</td>
+          <td class="small ws-adds">${esc(addsFor(s, s.pick))}</td>
+          <td class="small muted">${s.current ? esc(s.current.name) : "—"}</td></tr>`;
+      }).join("");
+      result.querySelectorAll("select.ws-pick").forEach((sel) => {
+        const slot = suggestion.slots.find((s) => s.slot === sel.dataset.slot);
+        sel.value = slot.pick;
+        sel.addEventListener("change", () => {
+          const row = sel.closest("tr");
+          row.querySelector(".ws-adds").textContent = addsFor(slot, sel.value);
+          row.classList.toggle("ws-changed", sel.value !== "__keep__" && sel.value !== (slot.current ? slot.current.key : ""));
+        });
+      });
+      result.scrollIntoView({ block: "nearest" });
+    }
+  }
+
   // ------------------------------------------- item page: "I have this"
   const have = document.getElementById("i-have-this");
   if (have) {

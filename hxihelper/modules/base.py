@@ -44,6 +44,11 @@ class Module:
     async def on_startup(self) -> None:
         """Background work to resume when the app starts (e.g. downloads)."""
 
+    async def after_import(self) -> None:
+        """Wiki data was just replaced from an export file (spec §4): resume
+        background downloads for anything the export didn't have."""
+        await self.on_startup()
+
     async def status(self) -> dict:
         """Counts for the home page, e.g. {"items": 123}."""
         return {}

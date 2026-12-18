@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import sqlite3
 from dataclasses import dataclass
@@ -189,6 +190,23 @@ class EquipmentStore:
             self.user_db.call(lambda con: con.execute(
                 "INSERT OR IGNORE INTO equipment_added VALUES (?,?)", (title, _now())))
         return li.key, listed
+
+    def restore_added(self, titles: list[str]) -> list[str]:
+        """Put the user's added items back after an import. Returns the titles
+        whose page this data doesn't have, to download again."""
+        def q(con):
+            missing = []
+            for title in titles:
+                li = self._page_item(con, title)
+                if li is None:
+                    missing.append(title)
+                    continue
+                listed = con.execute("SELECT 1 FROM equip_items WHERE key = ?", (li.key,)).fetchone()
+                if not listed:
+                    self._insert(con, li)
+                    con.execute("INSERT OR IGNORE INTO equip_added_keys VALUES (?)", (li.key,))
+            return missing
+        return self.db.call(q)
 
     def replace_list_items(self, items: list[ListItem], weapon_skills: list[WeaponSkill] | None = None,
                            added_titles: list[str] | None = None) -> int:
@@ -394,7 +412,7 @@ class EquipmentStore:
 
     def weapon_skills(self, category: str) -> list[WeaponSkill]:
         def q(con):
-            return [WeaponSkill(name=r["name"], category=r["category"], title=r["title"],
+            return [WeaponSkill(name=html.unescape(r["name"]), category=r["category"], title=r["title"],
                                 requirements=r["requirements"] or "", description=r["description"] or "",
                                 skillchain=json.loads(r["skillchain"] or "[]"),
                                 modifiers=json.loads(r["modifiers"] or "[]"), horizon=r["horizon"] or "")

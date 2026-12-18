@@ -219,17 +219,24 @@ class EquipmentModule(Module):
             raise ValueError("That's not an item page.")
         return title
 
-    async def add_from_wiki(self, request: web.Request):
-        """Download one item page the user pasted and add the item (spec §5.2)."""
-        body = await request.json()
-        try:
-            title = self.title_from_link(body.get("url", ""))
-        except ValueError as exc:
-            raise web.HTTPBadRequest(text=str(exc)) from None
-        known = await asyncio.to_thread(self.store.get_item, item_key(title.replace("_", " ")))
-        if known is not None and known.title:
-            return web.json_response({"key": known.key, "name": known.name, "url": item_url(known.key),
-                                      "existed": True})
+    async def after_import(self) -> None:
+        """Items the user added from their pages come back after an import;
+        any whose page the export doesn't have are downloaded again."""
+        titles = await asyncio.to_thread(self.store.added_titles)
+        missing = await asyncio.to_thread(self.store.restore_added, titles)
+
+        async def fetch_missing():
+            for title in missing:
+                try:
+                    await self.fetch_and_add(title)
+                except Exception:  # noqa: BLE001 - it's retried by the next import or added again by hand
+                    log.exception("Couldn't restore added item %s", title)
+        if missing:
+            asyncio.create_task(fetch_missing())
+        await self.on_startup()
+
+    async def fetch_and_add(self, title: str):
+        """Download one item page and add the item. Raises web errors with a message for the user."""
         try:
             resp = await self.ctx.client.get(title, ON_DEMAND)
         except DisallowedByRobots:
@@ -251,8 +258,21 @@ class EquipmentModule(Module):
         key, existed = result
         row = await asyncio.to_thread(self.store.get_item, key)
         log.info("Added %s from its wiki page", title)
-        return web.json_response({"key": key, "name": row.name if row else title, "url": item_url(key),
-                                  "slot": row.slot if row else None, "existed": existed})
+        return {"key": key, "name": row.name if row else title, "url": item_url(key),
+                "slot": row.slot if row else None, "existed": existed}
+
+    async def add_from_wiki(self, request: web.Request):
+        """Download one item page the user pasted and add the item (spec §5.2)."""
+        body = await request.json()
+        try:
+            title = self.title_from_link(body.get("url", ""))
+        except ValueError as exc:
+            raise web.HTTPBadRequest(text=str(exc)) from None
+        known = await asyncio.to_thread(self.store.get_item, item_key(title.replace("_", " ")))
+        if known is not None and known.title:
+            return web.json_response({"key": known.key, "name": known.name, "url": item_url(known.key),
+                                      "existed": True})
+        return web.json_response(await self.fetch_and_add(title))
 
     async def index(self, request: web.Request):
         q = request.query

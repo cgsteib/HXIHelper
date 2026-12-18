@@ -12,6 +12,39 @@
 <p class="muted small">Click a slot to choose from the gear {{ char.name }} owns. Only gear a {{ job_name }} can equip at level {{ level }} is listed,
   unless you tick <em>Show everything I own for this slot</em>.</p>
 
+<section class="card autogen" id="autogen" aria-labelledby="autogen-title">
+  <div class="card-head">
+    <h2 id="autogen-title">Suggest gear</h2>
+    <div class="autogen-buttons">
+      <button type="button" class="btn" data-action="ws-start" aria-expanded="false">Weapon skill…</button>
+    </div>
+  </div>
+  <div class="ws-wizard" hidden>
+    <p class="muted small">Pick a weapon and one of its weapon skills. HXIHelper looks at what the weapon skill's damage depends on
+      and suggests the best of {{ char.name }}'s own gear for each slot. You can change any slot before using it.</p>
+    <div class="inline-form ws-pickers">
+      <label>Weapon <select class="ws-type" aria-label="Weapon type"></select></label>
+      <label>Weapon skill <select class="ws-name" aria-label="Weapon skill"></select></label>
+      <button type="button" class="btn primary" data-action="ws-suggest">Suggest gear</button>
+      <button type="button" class="link-btn" data-action="ws-cancel">Cancel</button>
+    </div>
+    <div class="ws-info small"></div>
+    <div class="ws-result" hidden>
+      <p class="small muted ws-weights"></p>
+      <div class="scroll-x">
+      <table class="data compact ws-table">
+        <thead><tr><th>Slot</th><th>Use</th><th>What it adds</th><th>In the set now</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      </div>
+      <div class="ws-actions">
+        <button type="button" class="btn primary" data-action="ws-apply">Use this gear</button>
+        <span class="small muted">Saves the slots shown above into "{{ gs.name }}". Slots set to "Keep" stay as they are.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
 <div class="gearset-layout">
   <div class="slot-grid gear-grid">
     {% for s in slots %}
