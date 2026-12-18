@@ -173,9 +173,11 @@ class WikiClient:
                     req.future.set_result(resp)
 
     async def _wait_turn(self) -> None:
-        now = time.monotonic()
-        if now < self._next_allowed:
-            await asyncio.sleep(self._next_allowed - now)
+        # On Windows the event loop's timer can wake a sleep up to one clock tick
+        # (~15.6 ms) early, so check again and wait out any remainder: the crawl
+        # delay is a promise to the wiki, never "about" the delay.
+        while (remaining := self._next_allowed - time.monotonic()) > 0:
+            await asyncio.sleep(remaining)
 
     async def _fetch_with_retries(self, url: str) -> WikiResponse:
         assert self._session is not None

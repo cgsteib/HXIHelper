@@ -17,7 +17,7 @@ you use it in your web browser. It collects game reference data from the
   skill-cap table, merits with their point costs, and pet commands for Summoner, Beastmaster and Puppetmaster.
 - **Missing items:** the wiki's tables leave a few items out. Paste an item's wiki page address
   into **Missing an item?** (on Weapons / Armor, or in a character's gear search) to add it.
-- **Profile:** your characters, with each job's level, general and job merits, the gear they own,
+- **Profile:** your characters, with their race and sex, each job's level, general and job merits, the gear they own,
   shown as one tab per slot (add it from a slot's tab or with **I have this** on any item page) and named gearsets built
   from that gear.
 - **Gearset helpers:** each gearset shows its total stats, and **Suggest gear › Weapon skill…** suggests

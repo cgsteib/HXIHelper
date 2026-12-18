@@ -38,7 +38,7 @@
   if (newChar) {
     newChar.addEventListener("submit", (e) => {
       e.preventDefault();
-      api("POST", "/api/profiles", { name: newChar.name.value })
+      api("POST", "/api/profiles", { name: newChar.name.value, race: newChar.race.value })
         .then((r) => { location.href = r.url; })
         .catch((err) => flash(err.message));
     });
@@ -81,6 +81,14 @@
         if (!form.hidden) form.name.focus();
       }
     });
+
+    // Race and sex (v0.3.1): saved as soon as it's changed.
+    const raceSelect = document.getElementById("race-select");
+    if (raceSelect) {
+      raceSelect.addEventListener("change", () => {
+        api("PATCH", base, { race: raceSelect.value }).then(reload).catch((err) => flash(err.message));
+      });
+    }
 
     // What was open (selected job, open merit row) survives the reload after a
     // change. Kept for this browser tab only; never required.

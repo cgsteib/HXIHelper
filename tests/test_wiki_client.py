@@ -78,7 +78,10 @@ def test_one_at_a_time_with_delay_and_priority():
             order = [p for p, _ in hits]
             assert order[0] == "/bg0" and order[1] == "/urgent"  # jumped the queue
             gaps = [b - a for (_, a), (_, b) in zip(hits, hits[1:])]
-            assert min(gaps) >= 0.19  # never faster than the crawl delay
+            # Never faster than the crawl delay. The stopwatch here is time.monotonic(),
+            # which ticks only every ~15.6 ms on Windows, so allow for its own error.
+            tick = time.get_clock_info("monotonic").resolution
+            assert min(gaps) >= 0.2 - max(tick, 0.001) - 0.001
             with pytest.raises(DisallowedByRobots):
                 await client.get("/Special:Random")
             with pytest.raises(WikiError):

@@ -381,3 +381,8 @@ input[type=number] { font: inherit; width: 4.2rem; padding: .2rem .3rem; border:
   background: var(--panel); color: var(--ink); }
 .ws-table tr.ws-changed td:first-child { box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
 .ws-actions { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin-top: .6rem; }
+
+/* Race and sex on a profile (v0.3.1) */
+.race-pick select { font: inherit; font-size: .9rem; padding: .2rem .4rem; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--ink); }
+.race-pick.unset select { border-color: var(--warn); color: var(--warn); }

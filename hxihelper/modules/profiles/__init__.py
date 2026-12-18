@@ -24,3 +24,22 @@ TWO_HANDED = {"Great Sword", "Great Axe", "Scythe", "Polearm", "Great Katana", "
 ONE_HANDED = ["Dagger", "Sword", "Axe", "Club", "Katana"]
 # Jobs whose Dual Wield trait lets a one-handed weapon go in Sub: job -> level the trait starts.
 DUAL_WIELD = {"NIN": 10}
+
+# Race and sex, as the game offers them: Mithra are only female and Galka only male (v0.3.1).
+RACES = [("Hume", "Male"), ("Hume", "Female"), ("Elvaan", "Male"), ("Elvaan", "Female"),
+         ("Tarutaru", "Male"), ("Tarutaru", "Female"), ("Mithra", "Female"), ("Galka", "Male")]
+SINGLE_SEX = {"Mithra", "Galka"}
+
+
+def race_label(race: str | None, sex: str | None) -> str:
+    """"Hume (male)", "Mithra"; empty when not set."""
+    if not race:
+        return ""
+    return race if race in SINGLE_SEX else f"{race} ({(sex or '').lower()})"
+
+
+def race_id(race: str, sex: str) -> str:
+    return f"{race}-{sex}"
+
+
+RACE_IDS = {race_id(r, s): (r, s) for r, s in RACES}

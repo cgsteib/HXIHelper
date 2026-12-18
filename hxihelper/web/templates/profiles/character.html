@@ -13,6 +13,13 @@
 <div class="card profile-head">
   <p class="crumbs"><a href="/profile">Profile</a> ›</p>
   <h1>{{ char.name }}</h1>
+  <label class="race-pick{% if not race_now %} unset{% endif %}">
+    <span class="visually-hidden">Race</span>
+    <select id="race-select" aria-label="{{ char.name }}'s race">
+      {% if not race_now %}<option value="" selected disabled>Race not set: choose…</option>{% endif %}
+      {% for r in races %}<option value="{{ r.id }}"{% if r.id == race_now %} selected{% endif %}>{{ r.label }}</option>{% endfor %}
+    </select>
+  </label>
   <div class="stat-chips">
     {% if stats.top %}<span class="chip"><strong>{{ stats.top.abbr }} {{ stats.top.level }}</strong> highest</span>{% endif %}
     <span class="chip"><strong>{{ stats.at75 }}</strong> at 75</span>

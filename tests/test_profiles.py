@@ -36,8 +36,19 @@ def test_profiles(tmp_path):
             await wait_job(ctx, "equipment-details")
             await wait_job(ctx, "jobs-details")
 
+            # Race and sex (v0.3.1): required when creating, and only real combinations.
             r = await client.post("/api/profiles", json={"name": "Aldo"}, headers=H)
+            assert r.status == 400 and "race" in await r.text()
+            assert (await client.post("/api/profiles", json={"name": "Aldo", "race": "Galka-Female"},
+                                      headers=H)).status == 400
+            r = await client.post("/api/profiles", json={"name": "Aldo", "race": "Hume-Male"}, headers=H)
             cid = (await r.json())["id"]
+            assert "Hume (male)" in await (await client.get("/profile")).text()
+            r = await client.patch(f"/api/profiles/{cid}", json={"race": "Elvaan-Female"}, headers=H)
+            assert r.status == 200
+            text = await (await client.get(f"/profile/{cid}")).text()
+            assert '<option value="Elvaan-Female" selected>Elvaan (female)</option>' in text
+            assert (await client.patch(f"/api/profiles/{cid}", json={"race": "Nope"}, headers=H)).status == 400
             base = f"/api/profiles/{cid}"
             text = await (await client.get(f"/profile/{cid}")).text()
             # The six starting jobs at level 1
@@ -144,7 +155,7 @@ def test_profiles(tmp_path):
             assert (await client.delete(base, headers=H)).status == 200
             assert (await client.get(f"/profile/{cid}")).status == 404
             # Profiles live in user.db and an Update leaves them alone.
-            r = await client.post("/api/profiles", json={"name": "Bea"}, headers=H)
+            r = await client.post("/api/profiles", json={"name": "Bea", "race": "Mithra-Female"}, headers=H)
             start_update(ctx)
             assert (await wait_job(ctx, "update")).state == "done"
             text = await (await client.get("/profile")).text()
@@ -154,3 +165,23 @@ def test_profiles(tmp_path):
             await client.close()
             await wiki.close()
     asyncio.run(run())
+
+
+def test_characters_from_before_race_get_the_columns(tmp_path):
+    """A user.db made before v0.3.1 has no race or sex: they're added, and left unset."""
+    import sqlite3
+
+    from hxihelper.db import USER_SCHEMA, Database
+    from hxihelper.modules.profiles.store import ProfilesStore
+
+    path = tmp_path / "user.db"
+    con = sqlite3.connect(path)
+    con.executescript("CREATE TABLE characters (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, "
+                      "created_at TEXT NOT NULL, updated_at TEXT NOT NULL);"
+                      "INSERT INTO characters(name, created_at, updated_at) VALUES ('Old', 'x', 'x');")
+    con.commit()
+    con.close()
+    store = ProfilesStore(Database(path, USER_SCHEMA))
+    old = store.get(1)
+    assert old["name"] == "Old" and old["race"] is None and old["sex"] is None
+    assert store.set_race(1, "Galka", "Male") and store.get(1)["race"] == "Galka"

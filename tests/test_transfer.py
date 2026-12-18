@@ -50,7 +50,7 @@ def test_export_then_import_into_an_empty_copy(tmp_path):
             # Copy B has no wiki data, but its user already has a character.
             assert "The database is empty" in await (await b.get("/")).text()
             assert "Load from an export file" in await (await b.get("/")).text()
-            cid = (await (await b.post("/api/profiles", json={"name": "Bea"}, headers=H)).json())["id"]
+            cid = (await (await b.post("/api/profiles", json={"name": "Bea", "race": "Mithra-Female"}, headers=H)).json())["id"]
 
             async def upload(payload, name="x.hxidata", headers=H):
                 form = aiohttp.FormData()

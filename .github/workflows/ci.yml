@@ -5,7 +5,13 @@ on:
   pull_request:
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Both Linux and Windows: the installer is built on Windows, so problems that only
+    # show up there (timers, paths, line endings) are caught on every push, not at release.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -118,11 +118,16 @@ flag, and sortable tables.
 - **Background jobs:** long tasks such as a wiki refresh run on the server as background jobs. The
   browser can follow their progress and cancel them. A job keeps running if the page is closed or
   reloaded. A failed or cancelled refresh leaves the existing data unchanged.
+- **Tests on every push** *(v0.3.1)*: run on both Linux and Windows. The installer is built on
+  Windows, so Windows-only problems are caught when code is pushed, not when a release is built.
+  (v0.3.0's first installer build failed on a Windows-only timing difference: Windows' timer can
+  end a wait up to ~15.6 ms early. The wiki client now re-checks the clock after waiting, so the
+  crawl delay is never cut short, on any system.)
 - **Builds and releases:** the project lives in the public GitHub repository
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.3.0 (the owner named it for Export / Import and weapon-skill gearset suggestions). The version number changes only when the owner
+- **Versioning:** the app is at version 0.3.1 (named by the owner: the Windows build fix plus race and sex on profiles). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -483,6 +488,10 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 - A **Profile** tab, empty at first, where the user creates **characters** by name (up to 40
   characters). Each character is shown as a tile; clicking it opens that character's profile.
   Characters can be renamed or deleted (deleting asks first and removes everything below).
+- **Race and sex** *(v0.3.1)*: chosen when a character is created, from the combinations the game
+  has: Hume, Elvaan or Tarutaru (male or female), Mithra (female only) and Galka (male only). It's
+  shown on the character's tile and in a list in the character's header, which saves as soon as
+  it's changed. Characters made before v0.3.1 show "Race not set" until the user picks one.
 - **Jobs:** a new character starts with the six beginner jobs (WAR, MNK, WHM, BLM, RDM, THF) at
   level 1. Any other job can be added with its level, and any job can be removed (with its job
   merits and gearsets, after asking). Valid levels are **1–75**.
@@ -648,6 +657,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-18 | v0.3.1: fixes the Windows installer build (the crawl delay is re-checked after waiting; the timing test allows for the Windows clock); tests run on Linux and Windows on every push; characters have a race and sex, chosen when created and changeable on the profile | Owner's choices (v0.3.1 rather than re-using v0.3.0) |
 | 2026-12-17 | v0.3.0: Export / Import of the wiki data (Export menu next to Update, plus "Load from an export file" on a fresh install's start page); weapon-skill gearset suggestions from the character's own gear, with a per-slot choice and one-step apply | Owner request; owner chose own gear only, and Import in the Export menu + start page |
 | 2026-12-17 | v0.2.6: total stats of a gearset's equipped pieces at the top right of the gearset page, gains green and losses red. Situation-only bonuses are listed apart, not added; weapon DMG and Delay aren't summed | Owner request (next patch version) |
 | 2026-12-17 | v0.2.5: compact profile page from the design mockup: summary chips, job tiles with an editor row, merit meters, two columns, one-line gear and gearset rows | Owner approved the mockup ("implement this as the next patch version") |

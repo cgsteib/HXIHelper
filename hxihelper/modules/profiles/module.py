@@ -19,10 +19,14 @@ from . import (
     ITEM_SLOTS,
     MAX_LEVEL,
     MIN_LEVEL,
+    RACE_IDS,
+    RACES,
     ONE_HANDED,
     SLOT_ITEM,
     SLOT_LABEL,
     TWO_HANDED,
+    race_id,
+    race_label,
 )
 from .stats import total_stats
 from .store import ProfilesStore
@@ -45,6 +49,14 @@ def _name(value) -> str:
     if len(name) > NAME_MAX:
         raise _bad(f"Names can be at most {NAME_MAX} characters.")
     return name
+
+
+def _race(value) -> tuple[str, str]:
+    """A "Race-Sex" choice from a form, e.g. "Hume-Female"."""
+    pair = RACE_IDS.get(str(value or ""))
+    if pair is None:
+        raise _bad("Choose the character's race.")
+    return pair
 
 
 def _int(value, lo: int, hi: int, what: str) -> int:
@@ -297,7 +309,10 @@ class ProfilesModule(Module):
 
     async def index(self, request: web.Request):
         characters = await asyncio.to_thread(self.store.characters)
-        return await render(request, "profiles/index.html", {"characters": characters},
+        for c in characters:
+            c["race_label"] = race_label(c.get("race"), c.get("sex"))
+        races = [{"id": race_id(r, x), "label": race_label(r, x)} for r, x in RACES]
+        return await render(request, "profiles/index.html", {"characters": characters, "races": races},
                             note_key="profile-list:all", note_title="Profiles", page_title="Profile")
 
     async def _not_found(self, request: web.Request, what: str):
@@ -366,6 +381,9 @@ class ProfilesModule(Module):
             "locked_jobs": locked, "gear": gear, "unknown_gear": unknown, "item_slots": ITEM_SLOTS,
             "gearsets": gearsets, "job_names": names, "icons": icons, "stats": stats,
             "min_level": MIN_LEVEL, "max_level": MAX_LEVEL, "item_count": stats["gear"],
+            "races": [{"id": race_id(r, x), "label": race_label(r, x)} for r, x in RACES],
+            "race_now": race_id(char["race"], char["sex"]) if char.get("race") else "",
+            "race_text": race_label(char.get("race"), char.get("sex")),
         }, note_key=f"profile:{char['id']}", note_title=f"Character: {char['name']}", page_title=char["name"])
 
     async def gearset_page(self, request: web.Request):
@@ -389,13 +407,23 @@ class ProfilesModule(Module):
     # ----------------------------------------------------------------- API
     async def api_create(self, request: web.Request):
         body = await request.json()
-        cid = await asyncio.to_thread(self.store.create, _name(body.get("name")))
+        name = _name(body.get("name"))
+        race, sex = _race(body.get("race"))
+        cid = await asyncio.to_thread(self.store.create, name, race, sex)
         return web.json_response({"id": cid, "url": f"/profile/{cid}"})
 
     async def api_rename(self, request: web.Request):
+        """Change the name and/or the race and sex."""
         char = await self._character(request)
         body = await request.json()
-        await asyncio.to_thread(self.store.rename, char["id"], _name(body.get("name")))
+        if "name" not in body and "race" not in body:
+            raise _bad("Nothing to change.")
+        name = _name(body.get("name")) if "name" in body else None
+        pair = _race(body.get("race")) if "race" in body else None
+        if name is not None:
+            await asyncio.to_thread(self.store.rename, char["id"], name)
+        if pair is not None:
+            await asyncio.to_thread(self.store.set_race, char["id"], *pair)
         return web.json_response({"ok": True})
 
     async def api_delete(self, request: web.Request):

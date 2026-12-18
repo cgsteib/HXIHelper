@@ -64,7 +64,7 @@ def test_add_item_from_wiki_page(tmp_path):
             assert (await (await add("Novia Earring")).json())["existed"] is True
 
             # It shows up in a profile's Ear search and can be owned and equipped.
-            cid = (await (await client.post("/api/profiles", json={"name": "Aldo"}, headers=H)).json())["id"]
+            cid = (await (await client.post("/api/profiles", json={"name": "Aldo", "race": "Hume-Male"}, headers=H)).json())["id"]
             items = (await (await client.get(f"/api/profiles/{cid}/gear-search?slot=Ear&q=novia")).json())["items"]
             assert [i["name"] for i in items] == ["Novia Earring"]
             r = await client.put(f"/api/profiles/{cid}/items/add-one", json={"key": "novia earring"}, headers=H)

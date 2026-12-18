@@ -48,7 +48,7 @@ def test_suggest_and_apply(tmp_path):
             assert (await wait_job(ctx, "update")).state == "done"
             await wait_job(ctx, "equipment-details")
             await wait_job(ctx, "jobs-details")
-            cid = (await (await client.post("/api/profiles", json={"name": "Aldo"}, headers=H)).json())["id"]
+            cid = (await (await client.post("/api/profiles", json={"name": "Aldo", "race": "Hume-Male"}, headers=H)).json())["id"]
             base = f"/api/profiles/{cid}"
             await client.put(f"{base}/jobs/WAR", json={"level": 75}, headers=H)
             for key in ("bronze sword", "joyeuse", "lantern shield", "emperor hairpin", "optical hat", "tathlum"):

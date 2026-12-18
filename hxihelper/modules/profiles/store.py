@@ -51,12 +51,19 @@ class ProfilesStore:
     def __init__(self, db: Database):
         self.db = db
         db.add_schema(SCHEMA)
+        # v0.3.1: race and sex. Characters made before then have neither until the user sets them.
+        def add_columns(con):
+            have = {r[1] for r in con.execute("PRAGMA table_info(characters)")}
+            for col in ("race", "sex"):
+                if col not in have:
+                    con.execute(f"ALTER TABLE characters ADD COLUMN {col} TEXT")
+        db.call(add_columns)
 
     # ------------------------------------------------------------ characters
     def characters(self) -> list[dict]:
         def q(con):
             return [dict(r) for r in con.execute("""
-                SELECT c.id, c.name, c.updated_at,
+                SELECT c.id, c.name, c.updated_at, c.race, c.sex,
                        (SELECT COUNT(*) FROM character_jobs j WHERE j.char_id = c.id) AS jobs,
                        (SELECT MAX(level) FROM character_jobs j WHERE j.char_id = c.id) AS top_level,
                        (SELECT abbr FROM character_jobs j WHERE j.char_id = c.id
@@ -66,11 +73,11 @@ class ProfilesStore:
                 FROM characters c ORDER BY c.name COLLATE NOCASE, c.id""")]
         return self.db.call(q)
 
-    def create(self, name: str) -> int:
+    def create(self, name: str, race: str | None = None, sex: str | None = None) -> int:
         def q(con):
             now = _now()
-            cid = con.execute("INSERT INTO characters(name, created_at, updated_at) VALUES (?,?,?)",
-                              (name, now, now)).lastrowid
+            cid = con.execute("INSERT INTO characters(name, created_at, updated_at, race, sex) VALUES (?,?,?,?,?)",
+                              (name, now, now, race, sex)).lastrowid
             con.executemany("INSERT INTO character_jobs VALUES (?,?,1,0)", [(cid, a) for a in BEGINNER_JOBS])
             return cid
         return self.db.call(q)
@@ -99,6 +106,10 @@ class ProfilesStore:
     def rename(self, cid: int, name: str) -> bool:
         return self.db.call(lambda con: con.execute(
             "UPDATE characters SET name = ?, updated_at = ? WHERE id = ?", (name, _now(), cid)).rowcount > 0)
+
+    def set_race(self, cid: int, race: str, sex: str) -> bool:
+        return self.db.call(lambda con: con.execute(
+            "UPDATE characters SET race = ?, sex = ?, updated_at = ? WHERE id = ?", (race, sex, _now(), cid)).rowcount > 0)
 
     def delete(self, cid: int) -> bool:
         def q(con):
