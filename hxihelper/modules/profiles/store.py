@@ -90,6 +90,9 @@ class ProfilesStore:
             c["gearsets"] = [dict(r) for r in con.execute(
                 "SELECT g.*, (SELECT COUNT(*) FROM gearset_items i WHERE i.gearset_id = g.id) AS filled "
                 "FROM gearsets g WHERE char_id = ? ORDER BY abbr, name COLLATE NOCASE", (cid,))]
+            for g in c["gearsets"]:
+                g["slots"] = {r["slot"]: r["item_key"] for r in con.execute(
+                    "SELECT slot, item_key FROM gearset_items WHERE gearset_id = ?", (g["id"],))}
             return c
         return self.db.call(q)
 

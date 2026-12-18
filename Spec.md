@@ -102,7 +102,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.2.4 (named by the owner for the Gear tabs, §5.5). The version number changes only when the owner
+- **Versioning:** the app is at version 0.2.5 (the owner asked for the compact profile layout as the next patch version, §5.5). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -501,6 +501,26 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
     the job's level, gear the character no longer owns.
 - Private notes work on the Profile tab, each character and each gearset.
 
+**Layout** *(v0.2.5, from the design mockup "HXIHelper profile page: compact layouts")*
+- A header card with the name, Rename and Delete, and summary chips: highest job, jobs at 75,
+  number of jobs, merit points spent, pieces of gear, gearsets.
+- Two columns, which stack on a narrow window: **Jobs** and **Merits** on the left, **Gear** and
+  **Gearsets** on the right.
+- **Jobs:** a grid of all 18 jobs in game order. Each tile shows the abbreviation and the level;
+  gold means the job has reached 75, and a dashed tile with "+" is a job the character doesn't
+  have. Clicking a tile opens one editor row under the grid: level, "has reached 75", a link to
+  the job's page, and Remove job (or Add this job).
+- **Merits:** one line per general category and per unlocked job group (e.g. "WAR · Group 1").
+  Each line has a fill meter, "used / maximum" and the points spent. Clicking a line opens its
+  − / + controls, one line at a time. Locked jobs are listed in a single line at the end.
+- **Gear:** the slot tabs as a compact grid with counts. Each item is one line: name, jobs,
+  level, quantity and a ✕ to remove it. A search box adds gear; results only appear once you
+  type. **Paste wiki link** opens the box for adding a missing item.
+- **Gearsets:** **New gearset** opens a small form (job and name). Each gearset is one line: its
+  job, name, its first three pieces, and a 16-segment bar showing how many slots are filled.
+- The selected job and the open merit line survive the reload after a change. They're
+  remembered for the browser tab only. The open gear tab stays in the page address.
+
 **Data rules**
 - All of this is the user's own data and lives in `user.db`; an Update never changes it.
 - Items are referred to by the same key as Weapons / Armor uses (the lower-cased name). If an
@@ -563,6 +583,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-17 | v0.2.5: compact profile page from the design mockup: summary chips, job tiles with an editor row, merit meters, two columns, one-line gear and gearset rows | Owner approved the mockup ("implement this as the next patch version") |
 | 2026-12-17 | v0.2.4: a character's gear is shown as one tab per item slot. The slot tabs replace the separate row of slot buttons, and each tab has its own search for adding gear | Owner request; version named by the owner |
 | 2026-12-17 | v0.2.3: the wiki's category tables leave some items out (e.g. Novia Earring). The user can add a missing item by pasting its wiki page address; it's downloaded once and kept across Updates. No automatic search for missing items | Owner's choice; version named by the owner |
 | 2026-12-17 | v0.2.2: Profile tab (characters, jobs 1–75 with the six beginner jobs at 1, general and job merits, owned gear with quantities, gearsets of owned and usable gear); Skill Ranks panel no longer lists weapons | Owner request; version named by the owner |

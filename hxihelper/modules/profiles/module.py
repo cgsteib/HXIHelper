@@ -322,15 +322,47 @@ class ProfilesModule(Module):
             (gear[slot] if slot else unknown).append({"key": key, "qty": qty, "row": row})
         for items in gear.values():
             items.sort(key=lambda g: (-(g["row"].level or 0), g["row"].name.lower()))
-        gearsets = {}
-        for g in char["gearsets"]:
-            gearsets.setdefault(g["abbr"], []).append(g)
+        # v0.2.5 compact layout: every job as a tile, merit categories as meter rows,
+        # gearsets as one line each with a few of their pieces.
+        all_jobs = [{"abbr": a, "name": n, "have": a in char["jobs"], **char["jobs"].get(a, {})}
+                    for a, n in self.job_names()]
+        owned = [j for j in all_jobs if j["have"]]
+        top = max(owned, key=lambda j: j["level"], default=None)
+        merit_rows = []
+        for cat in merits["general"]:
+            merit_rows.append({"id": "general:" + cat["name"], "name": cat["name"], "scope": "general",
+                               "total": cat["total"], "max": cat["max_total"],
+                               "pts": sum(i["cost"] for i in cat["items"]), "notes": cat["notes"],
+                               "limit": cat["max_per_item"], "items": cat["items"]})
+        job_rules = merits["rules"]
+        for js in merits["jobs"]:
+            if not js["unlocked"]:
+                continue
+            for g in js["groups"]:
+                merit_rows.append({"id": f"{js['abbr']}:{g['grp']}", "name": f"{js['abbr']} · Group {g['grp']}",
+                                   "scope": js["abbr"], "total": g["total"],
+                                   "max": job_rules.get("max_per_group", 10),
+                                   "pts": sum(r["cost"] for r in g["rows"]), "notes": [],
+                                   "limit": job_rules.get("max_per_item", 5),
+                                   "items": [{**r, "effect": r["description"]} for r in g["rows"]]})
+        locked = [js["abbr"] for js in merits["jobs"] if not js["unlocked"]]
+        set_keys = [k for g in char["gearsets"] for k in g["slots"].values()]
+        set_rows = await equipment.items_by_keys(set_keys) if equipment else {}
+        order = [sid for sid, _, _ in GEAR_SLOTS]
+        gearsets = []
+        for g in sorted(char["gearsets"], key=lambda g: ([a for a, _ in self.job_names()].index(g["abbr"])
+                                                         if g["abbr"] in names else 99, g["name"].lower())):
+            pieces = [set_rows[k].name if k in set_rows else k
+                      for sid in order if (k := g["slots"].get(sid))]
+            gearsets.append({**g, "pieces": pieces, "filled": len(pieces)})
+        stats = {"top": top, "at75": sum(1 for j in owned if j["level"] >= MAX_LEVEL), "jobs": len(owned),
+                 "merits": merits["spent"], "gear": sum(char["items"].values()), "gearsets": len(gearsets)}
         icons = {a: f"/jobs/icon/{a}" for a in names}
         return await render(request, "profiles/character.html", {
-            "char": char, "jobs": jobs, "missing_jobs": missing_jobs, "merits": merits, "gear": gear,
-            "unknown_gear": unknown, "item_slots": ITEM_SLOTS, "gearsets": gearsets, "job_names": names,
-            "icons": icons, "min_level": MIN_LEVEL, "max_level": MAX_LEVEL,
-            "item_count": sum(char["items"].values()),
+            "char": char, "jobs": owned, "all_jobs": all_jobs, "merits": merits, "merit_rows": merit_rows,
+            "locked_jobs": locked, "gear": gear, "unknown_gear": unknown, "item_slots": ITEM_SLOTS,
+            "gearsets": gearsets, "job_names": names, "icons": icons, "stats": stats,
+            "min_level": MIN_LEVEL, "max_level": MAX_LEVEL, "item_count": stats["gear"],
         }, note_key=f"profile:{char['id']}", note_title=f"Character: {char['name']}", page_title=char["name"])
 
     async def gearset_page(self, request: web.Request):

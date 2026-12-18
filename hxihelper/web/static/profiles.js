@@ -61,11 +61,6 @@
         if (confirm(`Delete ${btn.dataset.name}? Their jobs, merits, gear and gearsets are deleted too. This can't be undone.`)) {
           api("DELETE", base).then((r) => { location.href = r.url; }).catch((err) => flash(err.message));
         }
-      } else if (action === "remove-job") {
-        const abbr = btn.closest("tr").dataset.abbr;
-        if (confirm(`Remove ${btn.dataset.name}? Its job merits and gearsets are deleted too.`)) {
-          api("DELETE", `${base}/jobs/${abbr}`).then(reload).catch((err) => flash(err.message));
-        }
       } else if (action === "remove-item") {
         const key = btn.closest("[data-key]").dataset.key;
         if (confirm(`Remove ${btn.dataset.name} from this character's gear? Gearsets that use it will show it as no longer owned.`)) {
@@ -74,26 +69,86 @@
       } else if (action === "add-item") {
         const qty = Number(btn.dataset.owned) + 1;
         api("PUT", `${base}/items`, { key: btn.dataset.key, qty }).then(reload).catch((err) => flash(err.message));
+      } else if (action === "toggle-wiki") {
+        const form = btn.closest(".add-gear").querySelector(".add-from-wiki");
+        form.hidden = !form.hidden;
+        btn.setAttribute("aria-expanded", String(!form.hidden));
+        if (!form.hidden) form.url.focus();
+      } else if (action === "toggle-new-set") {
+        const form = document.getElementById("new-gearset");
+        form.hidden = !form.hidden;
+        btn.setAttribute("aria-expanded", String(!form.hidden));
+        if (!form.hidden) form.name.focus();
       }
     });
 
-    // Jobs: level and "reached 75"
-    profile.querySelectorAll(".level-input, .reached-input").forEach((input) => {
-      input.addEventListener("change", () => {
-        const row = input.closest("tr");
-        const level = row.querySelector(".level-input").value;
-        const body = { level };
-        if (input.classList.contains("reached-input")) body.reached_75 = input.checked;
-        api("PUT", `${base}/jobs/${row.dataset.abbr}`, body).then(reload).catch((err) => flash(err.message));
+    // What was open (selected job, open merit row) survives the reload after a
+    // change. Kept for this browser tab only; never required.
+    const memoKey = `hxi-profile-${cid}`;
+    const memo = (() => { try { return JSON.parse(sessionStorage.getItem(memoKey) || "{}"); } catch (e) { return {}; } })();
+    function remember(k, v) {
+      memo[k] = v;
+      try { sessionStorage.setItem(memoKey, JSON.stringify(memo)); } catch (e) { /* storage unavailable */ }
+    }
+
+    // Jobs: a tile per job; clicking one opens the small editor under the grid (v0.2.5)
+    const chips = [...profile.querySelectorAll(".job-chip")];
+    const editor = document.getElementById("job-editor");
+    let current = null;
+    function selectJob(chip) {
+      current = chip;
+      chips.forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+      const have = chip.dataset.have === "1";
+      const level = Number(chip.dataset.level);
+      editor.hidden = false;
+      editor.querySelector(".je-name").textContent = `${chip.dataset.name} (${chip.dataset.abbr})`;
+      editor.querySelector(".je-level").value = level;
+      const reached = editor.querySelector(".je-reached");
+      reached.checked = chip.dataset.reached === "1";
+      reached.disabled = !have || level >= 75;
+      editor.querySelector(".je-reached-wrap").hidden = !have;
+      editor.querySelector(".je-link").href = `/jobs/${chip.dataset.abbr}`;
+      editor.querySelector(".je-add").hidden = have;
+      editor.querySelector(".je-remove").hidden = !have;
+      remember("job", chip.dataset.abbr);
+    }
+    function saveJob(extra) {
+      const level = editor.querySelector(".je-level").value;
+      api("PUT", `${base}/jobs/${current.dataset.abbr}`, { level, ...extra }).then(reload).catch((err) => flash(err.message));
+    }
+    if (editor) {
+      chips.forEach((chip) => chip.addEventListener("click", () => selectJob(chip)));
+      editor.querySelector(".je-level").addEventListener("change", () => {
+        if (current && current.dataset.have === "1") saveJob({});
       });
-    });
-    const addJob = document.getElementById("add-job");
-    if (addJob) {
-      addJob.addEventListener("submit", (e) => {
-        e.preventDefault();
-        api("PUT", `${base}/jobs/${addJob.abbr.value}`, { level: addJob.level.value })
-          .then(reload).catch((err) => flash(err.message));
+      editor.querySelector(".je-reached").addEventListener("change", (e) => saveJob({ reached_75: e.target.checked }));
+      editor.querySelector(".je-add").addEventListener("click", () => saveJob({}));
+      editor.querySelector(".je-remove").addEventListener("click", () => {
+        if (confirm(`Remove ${current.dataset.name}? Its job merits and gearsets are deleted too.`)) {
+          remember("job", null);
+          api("DELETE", `${base}/jobs/${current.dataset.abbr}`).then(reload).catch((err) => flash(err.message));
+        }
       });
+      const again = memo.job && chips.find((c) => c.dataset.abbr === memo.job);
+      if (again) selectJob(again);
+    }
+
+    // Merits: one line per category with a meter; click to open its − / + controls (one at a time)
+    const meritRows = [...profile.querySelectorAll(".merit-row")];
+    function openMerit(row) {
+      meritRows.forEach((r) => {
+        const on = r === row;
+        r.querySelector(".merit-head").setAttribute("aria-expanded", String(on));
+        r.querySelector(".merit-body").hidden = !on;
+      });
+      remember("merit", row ? row.dataset.id : null);
+    }
+    meritRows.forEach((row) => row.querySelector(".merit-head").addEventListener("click", () => {
+      openMerit(row.querySelector(".merit-body").hidden ? row : null);
+    }));
+    if (memo.merit) {
+      const again = meritRows.find((r) => r.dataset.id === memo.merit);
+      if (again) openMerit(again);
     }
 
     // Merits: − / + steppers
@@ -121,7 +176,8 @@
     let timer = null;
     function loadGear(panel) {
       const slot = panel.dataset.slot;
-      const q = panel.querySelector(".picker-search").value;
+      const q = panel.querySelector(".picker-search").value.trim();
+      if (!q) { panel.querySelector(".picker-list").innerHTML = ""; return; }  // results only once you type
       fetch(`${base}/gear-search?slot=${encodeURIComponent(slot)}&q=${encodeURIComponent(q)}`)
         .then((r) => r.json())
         .then((data) => {

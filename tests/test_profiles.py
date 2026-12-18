@@ -41,11 +41,13 @@ def test_profiles(tmp_path):
             base = f"/api/profiles/{cid}"
             text = await (await client.get(f"/profile/{cid}")).text()
             # The six starting jobs at level 1
+            # v0.2.5: every job is a tile; the starting six are added at level 1, the rest aren't
             for abbr in ("WAR", "MNK", "WHM", "BLM", "RDM", "THF"):
-                assert f'data-abbr="{abbr}"' in text
-            assert 'data-abbr="PLD"' not in text and '<option value="PLD">' in text
+                assert f'data-abbr="{abbr}" data-name' in text and f'data-abbr="{abbr}"' in text
+            assert text.count('class="job-chip"') == 6 and text.count('class="job-chip missing"') == 12
+            assert '<strong>6</strong> jobs' in text and '<strong>0</strong> at 75' in text
             assert "Max HP" in text and "Weapon Skills" in text  # general merits from the wiki
-            assert "Opens when WAR has reached 75" in text
+            assert "Job merits for WAR, MNK, WHM, BLM, RDM, THF open when each reaches 75." in text
 
             # Jobs: levels 1-75 only
             assert (await client.put(f"{base}/jobs/WAR", json={"level": 76}, headers=H)).status == 400
@@ -75,7 +77,10 @@ def test_profiles(tmp_path):
                 assert r.status == status, (name, count, await r.text())
             text = await (await client.get(f"/profile/{cid}")).text()
             # 1+2+3 (Berserk Recast) + 1+2+3+4+5+5+5+5 (Max HP) + 3+6+9 (STR) = 6 + 30 + 18
-            assert "54 merit points spent" in text
+            assert "<strong>54</strong> <span class=\"muted\">points spent</span>" in text
+            assert '<strong>54</strong> merit points' in text  # the summary chip
+            assert 'data-id="WAR:1"' in text and "6 pts" in text   # WAR Group 1 row: 1+2+3
+            assert 'class="job-chip reached"' in text           # WAR is gold
 
             # Gear: search a slot, add, quantity
             r = await client.get(f"{base}/gear-search?slot=Head&q=hairpin")
