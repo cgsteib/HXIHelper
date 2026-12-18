@@ -20,9 +20,9 @@ you use it in your web browser. It collects game reference data from the
 - **Profile:** your characters, with their race and sex, each job's level, general and job merits, the gear they own,
   shown as one tab per slot (add it from a slot's tab or with **I have this** on any item page) and named gearsets built
   from that gear.
-- **Gearset helpers:** each gearset shows its total stats, and **Suggest gear › Weapon skill…** suggests
-  the best of a character's own gear for a chosen weapon skill.
-- **Export / Import:** **⇩ Export** saves all the wiki data to one file that another copy of HXIHelper can
+- **Gearset helpers:** each gearset shows its total stats, and **Suggest gear** (Weapon skill… or Evasion) suggests
+  the best of a character's own gear for a chosen weapon skill or for evasion.
+- **Export / Import:** **⇩ Export** saves all the wiki data to one .zip file (with a timestamp file inside) that another copy of HXIHelper can
   load instead of downloading everything (your characters and notes aren't included).
 - **Private notes** on any page, and your own **out-of-era** flag for any item. Both stay on your computer.
 - **Sortable tables:** click a column heading to sort by it, and click again to reverse the order.

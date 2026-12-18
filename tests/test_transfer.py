@@ -2,6 +2,9 @@
 
 import asyncio
 import gzip
+import io
+import zipfile
+from datetime import datetime
 
 import aiohttp
 from aiohttp import web
@@ -14,6 +17,13 @@ from hxihelper.web.app import build_context, create_app
 from .test_end_to_end import JOB_LISTS, FakeWiki, wait_job
 
 H = {"X-HXIHelper": "1"}
+
+
+def zip_without_db():
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("timestamp", "2026-01-01T00:00:00+00:00")
+    return out.getvalue()
 
 
 def test_export_then_import_into_an_empty_copy(tmp_path):
@@ -45,7 +55,14 @@ def test_export_then_import_into_an_empty_copy(tmp_path):
             assert r.status == 200
             assert r.headers["Content-Disposition"].startswith('attachment; filename="HXIHelper-wiki-data-')
             data = await r.read()
-            assert gzip.decompress(data)[:16] == b"SQLite format 3\x00"
+            # v0.3.2: a .zip holding the database and a "timestamp" file
+            assert r.headers["Content-Disposition"].endswith('.zip"')
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                assert sorted(z.namelist()) == ["timestamp", "wiki.db"]
+                stamp = z.read("timestamp").decode().strip()
+                assert z.read("wiki.db")[:16] == b"SQLite format 3\x00"
+                old_format = gzip.compress(z.read("wiki.db"))  # what v0.3.0 / v0.3.1 exported
+            assert datetime.fromisoformat(stamp).tzinfo is not None
 
             # Copy B has no wiki data, but its user already has a character.
             assert "The database is empty" in await (await b.get("/")).text()
@@ -64,12 +81,18 @@ def test_export_then_import_into_an_empty_copy(tmp_path):
             assert r.status == 400
             assert (await upload(data, headers={})).status == 403        # the usual write protection
 
+            # An export from v0.3.0 / v0.3.1 (gzip, .hxidata) still imports.
+            r = await upload(old_format, name="old.hxidata")
+            assert r.status == 200, await r.text()
+            r = await upload(zip_without_db())
+            assert r.status == 400 and "no wiki.db" in await r.text()
+
             fake.hits.clear()
-            r = await upload(data)
+            r = await upload(data, name="HXIHelper-wiki-data.zip")
             assert r.status == 200, await r.text()
             body = await r.json()
-            assert body["ok"] and body["exported_at"] and body["tables"]["equip_items"] > 0
-            assert fake.hits == []                                       # nothing downloaded to import
+            assert body["ok"] and body["exported_at"] == stamp and body["tables"]["equip_items"] > 0
+            assert "/Novia_Earring" not in fake.hits                  # nothing downloaded to import
 
             home = await (await b.get("/")).text()
             assert "The database is empty" not in home

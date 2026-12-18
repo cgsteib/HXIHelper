@@ -94,6 +94,20 @@ def test_suggest_and_apply(tmp_path):
             assert r.status == 400
             text = await (await client.get(f"/profile/{cid}/gearset/{gid}")).text()
             assert ">Joyeuse<" in text
+
+            # Evasion set (v0.3.2): Evasion x1, AGI x0.5. Emperor Hairpin (Evasion +10, AGI +3) = 11.5
+            # beats Optical Hat (Evasion +10) = 10; weapon slots keep what's there (changing them resets TP).
+            assert 'data-action="evasion-suggest"' in text
+            r = await client.post(f"/api/gearsets/{gid}/evasion-suggest", json={}, headers=H)
+            assert r.status == 200, await r.text()
+            ev = await r.json()
+            assert ev["title"] == "an evasion set" and "AGI ×0.5" in ev["weights"]
+            slots = {x["slot"]: x for x in ev["slots"]}
+            assert slots["head"]["pick"] == "emperor hairpin"
+            assert [(c["name"], c["score"]) for c in slots["head"]["choices"]] == [("Emperor Hairpin", 11.5),
+                                                                                   ("Optical Hat", 10.0)]
+            assert slots["main"]["pick"] == "__keep__" and "resets your TP" in slots["main"]["note"]
+            assert slots["body"]["pick"] == "" and slots["body"]["choices"] == []
         finally:
             await client.close()
             await wiki.close()

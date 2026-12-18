@@ -106,7 +106,7 @@ async def export_wiki_data(request: web.Request):
     """Download everything HXIHelper got from the wiki as one file (spec §4, v0.3.0)."""
     ctx: AppContext = request.app[CTX_KEY]
     data = await asyncio.to_thread(transfer.make_export, ctx.wiki_db.path, ctx.paths.data_dir / "tmp")
-    return web.Response(body=data, content_type="application/octet-stream", headers={
+    return web.Response(body=data, content_type="application/zip", headers={
         "Content-Disposition": f'attachment; filename="{transfer.export_name()}"', "Cache-Control": "no-store"})
 
 

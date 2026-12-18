@@ -89,3 +89,12 @@ def requirement_notes(requirements: str, job_name: str, skill_cap: int | None) -
         notes.append("only with " + " / ".join(equip))
     return {"notes": notes, "equip": equip, "min_skill": min_skill,
             "usable": not any(n.startswith("main job") for n in notes)}
+
+
+# Evasion set (v0.3.2). In this era each point of AGI gives about half a point
+# of evasion; Evasion and Evasion skill count in full.
+EVASION_WEIGHTS = {"stats": {"Evasion": 1.0, "Evasion Skill": 1.0, "AGI": 0.5}, "dmg": 0.0,
+                   "magical": False, "ranged": False,
+                   "explain": ["Evasion ×1", "Evasion skill ×1", "AGI ×0.5"]}
+# Changing these in the game resets TP, so an evasion set keeps them unless the user picks otherwise.
+TP_SLOTS = {"main", "sub", "range"}

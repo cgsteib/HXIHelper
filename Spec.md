@@ -98,10 +98,13 @@ flag, and sortable tables.
 - **Export / Import of the wiki data** *(v0.3.0)*: an **⇩ Export** button to the right of
   **⟳ Update** opens a small menu:
   - **Export wiki data** downloads everything HXIHelper has from the wiki as one file,
-    `HXIHelper-wiki-data-<date>.hxidata`: recipes, fish, weapons and armor with their item pages,
-    weapon skills, jobs and their pages, job pictures, and the page dates. It's a compressed copy
-    of `wiki.db`, taken as a consistent snapshot, so it's safe while downloads are running. The
-    user's own data (characters, notes, out-of-era choices, settings) is never included.
+    `HXIHelper-wiki-data-<date>.zip`: recipes, fish, weapons and armor with their item pages,
+    weapon skills, jobs and their pages, job pictures, and the page dates. The .zip holds
+    `wiki.db`, a copy of the wiki database taken as a consistent snapshot (safe while downloads are
+    running), and *(v0.3.2)* a file named `timestamp` containing the date and time of the export
+    (one line, e.g. `2026-12-18T23:05:12+00:00`). The user's own data (characters, notes,
+    out-of-era choices, settings) is never included. (v0.3.0 and v0.3.1 exported a
+    gzip-compressed `.hxidata` file with the database alone; Import still accepts those.)
   - **Import wiki data…** loads such a file in place of this copy's wiki data. It asks first, then
     stops any download in progress and replaces the wiki tables in one step. A failed import
     changes nothing. The user's own data is untouched.
@@ -127,7 +130,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.3.1 (named by the owner: the Windows build fix plus race and sex on profiles). The version number changes only when the owner
+- **Versioning:** the app is at version 0.3.2 (the owner asked for the export timestamp and evasion sets as the next patch version). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -571,6 +574,12 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
        - Two ears and two rings never use more copies than the character owns.
     4. **Use this gear** saves the chosen pieces into the gearset in one step. Slots set to
        "Keep" stay as they are, and if any piece can't go in its slot, nothing is saved.
+  - *(v0.3.2)* **Evasion**, the second Suggest gear button: an evasion set from the character's own
+    gear, usable by the job at its current level, with the same preview, per-slot choice and
+    **Use this gear**. Pieces are compared by Evasion ×1, Evasion skill ×1 and AGI ×0.5 (each AGI
+    gives about half a point of evasion). Main, Sub and Ranged default to **Keep**, because
+    changing them in the game resets TP; the pieces that would help are still listed for the user
+    to choose. With a two-handed weapon in Main, Sub stays empty.
   - Problems are flagged on the slot instead of blocking: an item the job can't equip, one above
     the job's level, gear the character no longer owns.
 - Private notes work on the Profile tab, each character and each gearset.
@@ -657,6 +666,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-18 | v0.3.2: the export is a .zip with `wiki.db` and a `timestamp` file (a browser download is one file, so the timestamp goes inside it; old .hxidata exports still import); an Evasion button for gearset suggestions, keeping the weapon slots by default since changing them resets TP | Owner request (next patch version) |
 | 2026-12-18 | v0.3.1: fixes the Windows installer build (the crawl delay is re-checked after waiting; the timing test allows for the Windows clock); tests run on Linux and Windows on every push; characters have a race and sex, chosen when created and changeable on the profile | Owner's choices (v0.3.1 rather than re-using v0.3.0) |
 | 2026-12-17 | v0.3.0: Export / Import of the wiki data (Export menu next to Update, plus "Load from an export file" on a fresh install's start page); weapon-skill gearset suggestions from the character's own gear, with a per-slot choice and one-step apply | Owner request; owner chose own gear only, and Import in the Export menu + start page |
 | 2026-12-17 | v0.2.6: total stats of a gearset's equipped pieces at the top right of the gearset page, gains green and losses red. Situation-only bonuses are listed apart, not added; weapon DMG and Delay aren't summed | Owner request (next patch version) |

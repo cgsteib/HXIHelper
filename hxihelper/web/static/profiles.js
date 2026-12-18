@@ -347,7 +347,24 @@
       const btn = e.target.closest("[data-action]");
       if (!btn) return;
       const action = btn.dataset.action;
+      if (action === "evasion-suggest") {
+        // Evasion set (v0.3.2): no choices to make first, straight to the suggestion.
+        wizard.hidden = false;
+        autogen.querySelector(".ws-chooser").hidden = true;
+        autogen.querySelector(".evasion-intro").hidden = false;
+        autogen.querySelector('[data-action="ws-start"]').setAttribute("aria-expanded", "false");
+        btn.disabled = true;
+        api("POST", `/api/gearsets/${gid}/evasion-suggest`, {})
+          .then((data) => { suggestion = data; renderSuggestion(); })
+          .catch((err) => flash(err.message))
+          .finally(() => { btn.disabled = false; });
+        return;
+      }
       if (action === "ws-start") {
+        const showingEvasion = !autogen.querySelector(".evasion-intro").hidden;
+        autogen.querySelector(".ws-chooser").hidden = false;
+        autogen.querySelector(".evasion-intro").hidden = true;
+        if (showingEvasion) { wizard.hidden = true; result.hidden = true; }
         wizard.hidden = !wizard.hidden;
         btn.setAttribute("aria-expanded", String(!wizard.hidden));
         if (!wizard.hidden && !options) {
@@ -398,8 +415,8 @@
     function renderSuggestion() {
       result.hidden = false;
       result.querySelector(".ws-weights").textContent =
-        `How pieces are compared for ${suggestion.ws.name}: ${suggestion.weights.join(", ")}. ` +
-        "A rule of thumb for sorting your own gear, not a damage calculation.";
+        `How pieces are compared for ${suggestion.title}: ${suggestion.weights.join(", ")}. ` +
+        "A rule of thumb for sorting your own gear, not an exact calculation.";
       result.querySelector("tbody").innerHTML = suggestion.slots.map((s) => {
         const opts = [];
         if (s.current) opts.push(`<option value="__keep__">Keep ${esc(s.current.name)}</option>`);

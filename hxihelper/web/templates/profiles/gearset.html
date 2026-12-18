@@ -17,9 +17,11 @@
     <h2 id="autogen-title">Suggest gear</h2>
     <div class="autogen-buttons">
       <button type="button" class="btn" data-action="ws-start" aria-expanded="false">Weapon skill…</button>
+      <button type="button" class="btn" data-action="evasion-suggest">Evasion</button>
     </div>
   </div>
   <div class="ws-wizard" hidden>
+    <div class="ws-chooser">
     <p class="muted small">Pick a weapon and one of its weapon skills. HXIHelper looks at what the weapon skill's damage depends on
       and suggests the best of {{ char.name }}'s own gear for each slot. You can change any slot before using it.</p>
     <div class="inline-form ws-pickers">
@@ -29,6 +31,9 @@
       <button type="button" class="link-btn" data-action="ws-cancel">Cancel</button>
     </div>
     <div class="ws-info small"></div>
+    </div>
+    <p class="muted small evasion-intro" hidden>The best of {{ char.name }}'s own gear for evasion, for each slot. You can change any slot
+      before using it. <button type="button" class="link-btn" data-action="ws-cancel">Close</button></p>
     <div class="ws-result" hidden>
       <p class="small muted ws-weights"></p>
       <div class="scroll-x">

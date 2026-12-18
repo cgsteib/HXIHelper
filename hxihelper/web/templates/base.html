@@ -22,8 +22,8 @@
     <div class="menu-panel" role="menu">
       <a role="menuitem" class="menu-item" href="/api/wiki-data/export" download>
         <strong>Export wiki data</strong>
-        <span class="muted small">Save everything downloaded from the wiki to one file, for another copy of HXIHelper.
-          Your characters, notes and settings aren't included.</span>
+        <span class="muted small">Save everything downloaded from the wiki to one .zip file (with a "timestamp" file
+          inside saying when), for another copy of HXIHelper. Your characters, notes and settings aren't included.</span>
       </a>
       <button type="button" role="menuitem" class="menu-item" data-action="import-data">
         <strong>Import wiki data…</strong>
@@ -32,7 +32,7 @@
       </button>
     </div>
   </details>
-  <input type="file" id="import-file" accept=".hxidata" hidden>
+  <input type="file" id="import-file" accept=".zip,.hxidata" hidden>
 </header>
 
 {% if latest_release %}

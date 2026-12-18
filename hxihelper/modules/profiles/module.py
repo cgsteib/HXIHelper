@@ -19,9 +19,9 @@ from . import (
     ITEM_SLOTS,
     MAX_LEVEL,
     MIN_LEVEL,
+    ONE_HANDED,
     RACE_IDS,
     RACES,
-    ONE_HANDED,
     SLOT_ITEM,
     SLOT_LABEL,
     TWO_HANDED,
@@ -30,7 +30,13 @@ from . import (
 )
 from .stats import total_stats
 from .store import ProfilesStore
-from .suggest import requirement_notes, score_item, weights_for
+from .suggest import (
+    EVASION_WEIGHTS,
+    TP_SLOTS,
+    requirement_notes,
+    score_item,
+    weights_for,
+)
 
 log = logging.getLogger(__name__)
 
@@ -304,6 +310,7 @@ class ProfilesModule(Module):
             web.put("/api/gearsets/{gid}/slots", self.api_set_slots),
             web.get("/api/gearsets/{gid}/ws-options", self.api_ws_options),
             web.post("/api/gearsets/{gid}/ws-suggest", self.api_ws_suggest),
+            web.post("/api/gearsets/{gid}/evasion-suggest", self.api_evasion_suggest),
             web.get("/api/gearsets/{gid}/candidates/{slot}", self.api_candidates),
         ]
 
@@ -674,10 +681,58 @@ class ProfilesModule(Module):
                 entry["choices"].insert(0, pick)
             entry["pick"] = pick["key"] if pick else ("__keep__" if cur_key else "")
             slots.append(entry)
-        return {"ws": {"name": ws.name, "modifiers": ws.modifiers, "description": ws.description,
+        return {"title": ws.name, "ws": {"name": ws.name, "modifiers": ws.modifiers, "description": ws.description,
                        "skillchain": ws.skillchain, "notes": req["notes"]},
                 "weapon": wtype["skill"], "weights": weights["explain"], "magical": weights["magical"],
                 "slots": slots}
+
+    async def api_evasion_suggest(self, request: web.Request):
+        """An evasion set from the character's own gear (v0.3.2)."""
+        char, gs = await self._gearset(request)
+        equipment = self._equipment
+        job, level = gs["abbr"], char["jobs"].get(gs["abbr"], {}).get("level", MIN_LEVEL)
+        owned = list(char["items"])
+        current_rows = await equipment.items_by_keys(list(gs["slots"].values()))
+        main_now = current_rows.get(gs["slots"].get("main", ""))
+        pools: dict[str, list] = {}
+        slots, taken = [], {}
+        for sid, label, item_slot in GEAR_SLOTS:
+            if item_slot not in pools:
+                pools[item_slot] = await equipment.slot_items(
+                    [item_slot], job=job, max_level=level, keys=owned, show_out_of_era=True, limit=500)
+            rows = pools[item_slot]
+            if sid in ("main", "sub"):
+                rows = [r for r in rows if not (sid == "sub" and r.weapon_type)]
+            if sid == "sub" and main_now is not None and main_now.weapon_type in TWO_HANDED:
+                rows = []
+            choices = []
+            for r in rows:
+                score, adds = score_item(r, EVASION_WEIGHTS, False)
+                if score > 0:
+                    choices.append({"key": r.key, "name": r.name, "level": r.level, "score": score, "adds": adds,
+                                    "qty": char["items"].get(r.key, 0)})
+            choices.sort(key=lambda c: -c["score"])
+            cur_key = gs["slots"].get(sid)
+            cur = current_rows.get(cur_key) if cur_key else None
+            entry = {"slot": sid, "label": label, "note": "",
+                     "current": {"key": cur_key, "name": cur.name if cur else cur_key} if cur_key else None,
+                     "choices": choices[:8]}
+            pick = None
+            if sid in TP_SLOTS:
+                # Swapping these resets TP: keep what's there unless the user chooses a piece.
+                entry["note"] = "Kept by default: changing this in the game resets your TP."
+                if sid == "sub" and main_now is not None and main_now.weapon_type in TWO_HANDED:
+                    entry["note"] = f"{main_now.name} is two-handed, so Sub stays empty."
+            else:
+                pick = next((c for c in choices if taken.get(c["key"], 0) < c["qty"]), None)
+            if pick:
+                taken[pick["key"]] = taken.get(pick["key"], 0) + 1
+                if pick not in entry["choices"]:
+                    entry["choices"].insert(0, pick)
+            entry["pick"] = pick["key"] if pick else ("__keep__" if cur_key else "")
+            slots.append(entry)
+        return web.json_response({"title": "an evasion set", "weights": EVASION_WEIGHTS["explain"],
+                                  "slots": slots})
 
     async def api_candidates(self, request: web.Request):
         char, gs = await self._gearset(request)
