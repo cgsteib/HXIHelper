@@ -26,6 +26,7 @@ you use it in your web browser. It collects game reference data from the
   load instead of downloading everything (your characters and notes aren't included).
 - **Private notes** on any page, and your own **out-of-era** flag for any item. Both stay on your computer.
 - **Sortable tables:** click a column heading to sort by it, and click again to reverse the order.
+- **Feedback:** **✉ Feedback** opens a short Google Form in a new tab for reporting a problem or suggesting an idea.
 
 ## Install
 

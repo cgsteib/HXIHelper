@@ -106,7 +106,12 @@ def test_full_flow(tmp_path):
         try:
             # First run: empty database explains itself.
             r = await client.get("/")
-            assert "First, download the data" in await r.text()
+            home = await r.text()
+            assert "First, download the data" in home
+            # Feedback (v0.3.5): the owner's Google Form, in a new tab, with this version filled in.
+            from hxihelper import FEEDBACK_FORM, __version__
+            assert (f'href="{FEEDBACK_FORM}?usp=pp_url&amp;entry.1895011805={__version__}" target="_blank" '
+                    'rel="noopener noreferrer"') in home and "✉ Feedback" in home
 
             # ---- Update: robots, sitemaps, list pages, then item pages.
             start_update(ctx)

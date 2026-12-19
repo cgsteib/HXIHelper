@@ -409,3 +409,6 @@ input[type=number] { font: inherit; width: 4.2rem; padding: .2rem .3rem; border:
 #update-btn.busy { opacity: .65; cursor: default; }
 .menu-item .badge { font-weight: normal; margin-left: .3rem; vertical-align: 1px; }
 .menu-item.menu-default { border-left: 3px solid var(--accent, #2b4a7e); }
+
+/* Feedback button (v0.3.5): a link that looks like the other header buttons */
+a.btn { display: inline-block; text-decoration: none; color: var(--ink); }

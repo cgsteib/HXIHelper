@@ -13,7 +13,7 @@ from aiohttp import web
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
 
-from .. import __version__
+from .. import FEEDBACK_FORM, FEEDBACK_VERSION_FIELD, __version__
 from .sorting import header_link
 
 CTX_KEY = web.AppKey("ctx", object)
@@ -63,7 +63,13 @@ def make_env() -> Environment:
     env.filters["nl2br"] = nl2br
     env.filters["urlq"] = lambda s: quote(str(s), safe="")
     env.globals["sort_link"] = header_link
+    env.globals["feedback_url"] = feedback_url
     return env
+
+
+def feedback_url() -> str:
+    """The feedback form, with this copy's version already filled in (v0.3.5)."""
+    return f"{FEEDBACK_FORM}?usp=pp_url&{FEEDBACK_VERSION_FIELD}={quote(__version__)}"
 
 
 async def render(request: web.Request, template: str, data: dict, *, note_key: str | None = None,

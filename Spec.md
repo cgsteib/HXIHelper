@@ -159,7 +159,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.3.4 (a fix the owner asked to release as the next patch version). The version number changes only when the owner
+- **Versioning:** the app is at version 0.3.5 (the owner asked for the Feedback button and form as the next patch version). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -172,6 +172,23 @@ flag, and sortable tables.
 ## 5. Modules
 
 ### 5.0 App-wide features (all modules)
+
+**Feedback** *(v0.3.5)*
+- A **✉ Feedback** button at the right of the header, after ⇩ Export, on every page. It opens
+  the owner's Google Form, **HXIHelper Feedback Form** (Drive: My Drive › FFXI › HXIHelper), in a
+  new browser tab.
+- The form asks for:
+  - the person's **email**, typed in (Google Forms' "Responder input", so no Google account is
+    needed), for contact;
+  - **what kind of feedback** it is: "Bug / trouble ticket" or "Use case suggestion" (required);
+  - a **description** of the problem or idea (required, paragraph);
+  - the **HXIHelper version**, which the button fills in (a pre-filled form link,
+    `entry.1895011805=<version>`), and the person can change.
+- Each submission is appended as a new row at the end of the **HXIHelper Feedback** spreadsheet
+  next to the form (Google Forms' linked responses sheet), with the time it was sent.
+- The form address and the version question's field id are in `hxihelper/__init__.py`
+  (`FEEDBACK_FORM`, `FEEDBACK_VERSION_FIELD`). HXIHelper sends nothing itself: the person fills
+  in and submits the form in their browser.
 
 **Private notes**
 - The user can add a private note on **any page** in the app: an item, a recipe, a fish, a craft's
@@ -722,6 +739,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-19 | v0.3.5: ✉ Feedback button opening the owner's Google Form (email, bug or use case, description, version pre-filled); answers are appended to the linked HXIHelper Feedback spreadsheet | Owner request (next patch version); the version question was added so bug reports say which version they're about |
 | 2026-12-19 | v0.3.4: race badges (original drawings, one per race and sex) replace the job picture on the Profile tab's character tiles, and each tile says how many jobs are at 75 (or the highest job, when none is). Import and Update › From HXIHelper Resources accept the plain `wiki.db` taken out of an export's .zip (still checked for the `hxi_export` table), as the owner hosts it on Google Drive next to the `timestamp` file | Owner request (fix as the next patch version; badges added to the same version, before its release) |
 | 2026-12-18 | v0.3.3: Update offers HXIHelper Resources (default: a published export on Google Drive, downloaded only when its timestamp is newer than this copy's data) or the wiki; gearset page drops the Pieces table and gains a Compare panel (piece in the slot, and the one pointed at in the list, with the stat changes); gear lists A-Z in the gearset picker and the profile's gear tabs; Haste and PDT suggestion buttons | Owner request (next patch version). "Last update" taken as the date of the data now loaded, whichever source it came from |
 | 2026-12-18 | v0.3.2: the export is a .zip with `wiki.db` and a `timestamp` file (a browser download is one file, so the timestamp goes inside it; old .hxidata exports still import); an Evasion button for gearset suggestions, keeping the weapon slots by default since changing them resets TP | Owner request (next patch version) |
