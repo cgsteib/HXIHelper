@@ -142,6 +142,8 @@ def test_full_flow(tmp_path):
             assert details.state == "done", details.message
             jd = await wait_job(ctx, "jobs-details")
             assert jd.state == "done", jd.message
+            ad = await wait_job(ctx, "areas-details")      # v0.4.0: zones finish before the second update
+            assert ad.state == "done", ad.message
             item_hits = [h for h in fake.hits if not h.startswith(("/Category:", "/sitemap", "/robots"))]
             # Pages without a fixture 404 and are remembered, red links are never requested.
             assert "/Phantom_Blade" not in fake.hits
@@ -164,6 +166,7 @@ def test_full_flow(tmp_path):
             await asyncio.sleep(0.1)
             assert (await wait_job(ctx, "equipment-details")).state == "done"
             assert (await wait_job(ctx, "jobs-details")).state == "done"
+            assert (await wait_job(ctx, "areas-details")).state == "done"
             refetched = [h for h in fake.hits if not h.startswith(JOB_LISTS)]
             assert refetched == ["/Emperor_Hairpin"]
 
