@@ -9,22 +9,7 @@
   <p>The database is empty. The quickest way to fill it is the ready-made data file from <strong>HXIHelper
     Resources</strong>, which takes a minute or so:</p>
   <p><button type="button" class="btn primary" data-action="update" data-source="resources">Download data now</button></p>
-  <p class="muted">Or download it from the wiki yourself. HXIHelper downloads everything from
-    <a href="https://horizonffxi.wiki" target="_blank" rel="noopener">horizonffxi.wiki</a>
-    <strong>slowly on purpose</strong>: one page every {{ delay }} seconds, as the wiki asks,
-    so it never causes problems for the wiki.</p>
-  <ol>
-    <li><strong>Recipes, item lists and jobs</strong> take about 15 minutes. After that you can browse everything.</li>
-    <li><strong>Item details</strong> (where to get each item, desynthesis…) take about 17 hours the first time.
-      They download in the background while HXIHelper is running, and carry on where they left off
-      next time you start it. Opening an item moves it to the front of the queue.</li>
-    <li><strong>Job explanations</strong> (abilities, traits, spells) take about 2.5 hours the first time, also in the
-      background. Opening a job moves its pages to the front of the queue.</li>
-  </ol>
-  <p><button type="button" class="btn" data-action="update" data-source="wiki">Download from the wiki</button></p>
-  <p class="muted">Already have HXIHelper with all the data on another computer, or a friend who does? Use
-    <strong>⇩ Export › Export wiki data</strong> there, then load the file here instead of waiting for the download:</p>
-  <p><button type="button" class="btn" data-action="import-data">Load from an export file</button></p>
+  <p class="muted">After that, <strong>⟳ Update</strong> at the top gets newer data whenever it's published.</p>
 </section>
 {% endif %}
 
@@ -63,10 +48,8 @@
 
 <section class="card">
   <h2>Keeping up to date</h2>
-  <p>Click <strong>⟳ Update</strong> at the top whenever you want the latest data. <strong>From HXIHelper
-    Resources</strong> (the default) downloads the ready-made data file when it's newer than yours.
-    <strong>From the wiki</strong> checks which wiki pages changed since last time and downloads only those, plus the
-    recipe and item lists.</p>
+  <p>Click <strong>⟳ Update</strong> at the top whenever you want the latest data. It downloads the ready-made
+    data file from HXIHelper Resources when it's newer than the data you have, and does nothing when it isn't.</p>
   <p class="muted">Last update: {{ last_update.replace("T", " ").replace("+00:00", " UTC") if last_update else "never" }}</p>
 </section>
 {% endblock %}

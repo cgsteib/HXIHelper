@@ -59,7 +59,12 @@ async def local_only(request: web.Request, handler):
     if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("X-HXIHelper") != "1":
         # Other websites can't send this header without a CORS preflight we never allow.
         raise web.HTTPForbidden(text="Missing X-HXIHelper header.")
-    return await handler(request)
+    response = await handler(request)
+    if request.path.startswith("/static/"):
+        # v0.3.6: the browser checks for a newer copy every time (a quick 304 when unchanged), so an
+        # updated app.js or app.css is never stood in for by one it saved under the same address.
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 # --------------------------------------------------------------------------- #
@@ -115,35 +120,6 @@ async def export_wiki_data(request: web.Request):
         "Content-Disposition": f'attachment; filename="{transfer.export_name()}"', "Cache-Control": "no-store"})
 
 
-async def import_wiki_data(request: web.Request):
-    """Load an export file in place of the wiki data. The user's own data is untouched."""
-    ctx: AppContext = request.app[CTX_KEY]
-    reader = await request.multipart()
-    part = await reader.next()
-    while part is not None and part.name != "file":
-        part = await reader.next()
-    if part is None:
-        raise web.HTTPBadRequest(text="Choose an export file to import.")
-    work = ctx.paths.data_dir / "tmp"
-    work.mkdir(parents=True, exist_ok=True)
-    upload = work / "upload.hxidata"
-    size = 0
-    try:
-        with open(upload, "wb") as f:
-            while chunk := await part.read_chunk(1024 * 1024):
-                size += len(chunk)
-                if size > transfer.MAX_UPLOAD:
-                    raise web.HTTPBadRequest(text="That file is far too large to be an HXIHelper export.")
-                f.write(chunk)
-        try:
-            result = await transfer.import_upload(ctx, upload)
-        except transfer.ImportError_ as exc:
-            raise web.HTTPBadRequest(text=str(exc)) from None
-    finally:
-        upload.unlink(missing_ok=True)
-    return web.json_response({"ok": True, **result})
-
-
 async def save_note(request: web.Request):
     ctx: AppContext = request.app[CTX_KEY]
     body = await request.json()
@@ -178,7 +154,6 @@ def create_app(ctx: AppContext, background: bool = True) -> web.Application:
         web.put("/api/notes", save_note),
         web.post("/api/settings/show-out-of-era", set_show_out_of_era),
         web.get("/api/wiki-data/export", export_wiki_data),
-        web.post("/api/wiki-data/import", import_wiki_data),
         web.static("/static", str(resource_dir() / "static")),
     ])
     for module in ctx.modules.values():

@@ -1,8 +1,19 @@
 # HXIHelper
 
-A companion app for [HorizonXI](https://horizonxi.com) players. It runs quietly on your own computer and
-you use it in your web browser. It collects game reference data from the
-[HorizonXI wiki](https://horizonffxi.wiki) so you can search it offline:
+A companion app for [HorizonXI](https://horizonxi.com) players. I built it to make it easier to analyze
+information about the game, in three steps:
+
+1. **Bring the information together.** Pull what's relevant from different sources into one place. It
+   starts with the [HorizonXI wiki](https://horizonffxi.wiki); the open-source server code HorizonXI is
+   built on comes next, and other sources can be added if they help.
+2. **Analyze it.** With the data at hand, add features for specific questions, such as which of a
+   character's own gear makes the best set for a weapon skill. That could be worked out by hand, but
+   building it into the app makes it much faster.
+3. **Automate it.** Over time, have the app look at new information and point out what matters,
+   instead of relying on finding it yourself. For example, when new gear is released, check every
+   gearset you have and tell you if a new piece would beat one you're using.
+
+What it does so far:
 
 - **Crafting Recipes:** every recipe for Alchemy, Bonecraft, Clothcraft, Cooking, Goldsmithing,
   Leathercraft, Smithing and Woodworking. Browse by craft and level, or search by what a recipe makes
@@ -22,11 +33,22 @@ you use it in your web browser. It collects game reference data from the
   from that gear.
 - **Gearset helpers:** each gearset shows its total stats, and **Suggest gear** (Weapon skill…, Evasion, Haste or PDT) suggests
   the best of a character's own gear for a chosen weapon skill, evasion, haste or less physical damage taken.
-- **Export / Import:** **⇩ Export** saves all the wiki data to one .zip file (with a timestamp file inside) that another copy of HXIHelper can
-  load instead of downloading everything (your characters and notes aren't included).
+- **⟳ Update** downloads the latest ready-made data file (HXIHelper Resources) when it's newer than yours.
 - **Private notes** on any page, and your own **out-of-era** flag for any item. Both stay on your computer.
 - **Sortable tables:** click a column heading to sort by it, and click again to reverse the order.
 - **Feedback:** **✉ Feedback** opens a short Google Form in a new tab for reporting a problem or suggesting an idea.
+
+## How it works
+
+HXIHelper is a small web server that runs on your own computer. You use it in your web browser, at
+`http://127.0.0.1:8642/`, but nothing leaves your computer except the downloads described under
+[Your data](#your-data), and other devices can't reach it.
+
+- Starting HXIHelper (from the Start menu, or a desktop shortcut if you chose one) starts the server
+  and opens it in your browser. Starting it again while it's running just opens the browser again.
+- While it runs, its icon sits in the system tray by the clock. Right-click the icon for
+  **Open HXIHelper** and **Quit**.
+- Closing the browser tab doesn't stop it. **Quit** from the tray icon does.
 
 ## Install
 
@@ -35,21 +57,21 @@ you use it in your web browser. It collects game reference data from the
 2. Run it. No administrator rights are needed.
    - Windows may say **"Windows protected your PC"** because the installer isn't code-signed.
      Click **More info**, then **Run anyway**.
-3. HXIHelper opens in your browser at `http://127.0.0.1:8642/`. Look for its icon in the system tray
-   (by the clock): right-click it for **Open** and **Quit**.
+3. HXIHelper opens in your browser. On the first run, click **Download data now** to get the data
+   from HXIHelper Resources. It takes about a minute. After that, **⟳ Update** at the top gets newer
+   data whenever it's published.
 
-### The first download is slow, on purpose
+## Updating or uninstalling
 
-HXIHelper follows the wiki's request to wait **10 seconds between pages** and downloads one page at a time.
-- **Recipes, item lists and jobs:** about 15 minutes. After that, everything is browsable.
-- **Item details** (where to get each item, desynthesis…): about **17 hours** the first time, in the
-  background while HXIHelper runs. If you quit, it carries on where it left off next time. Opening an
-  item moves it to the front of the queue.
-- **Job explanations** (abilities, traits, spells): about **2.5 hours** the first time, also in the
-  background. Opening a job moves its pages to the front of the queue.
-- **The quick way:** **⟳ Update › From HXIHelper Resources** (the default) downloads a ready-made data file
-  instead, in about a minute, whenever it's newer than the data you have.
-- **Later updates from the wiki** (**⟳ Update › From the wiki**) only download pages that changed since last time.
+**Quit HXIHelper first**: right-click its tray icon and choose **Quit**. The installer and the
+uninstaller can't replace or remove it while it's running, and ask you to close it.
+
+- **To update**, run the newer `HXIHelper-Setup-x.y.z.exe` from the
+  [Releases page](https://github.com/cgsteib/HXIHelper/releases/latest). Your characters, notes and
+  data are kept.
+- **To uninstall**, find **HXIHelper** in Windows **Settings › Apps** and choose **Uninstall**. It then asks
+  whether to delete your data too (characters, notes, settings and downloaded data). The answer is
+  **No** unless you choose otherwise.
 
 ## Your data
 
@@ -57,16 +79,19 @@ Everything is stored in `%LOCALAPPDATA%\HXIHelper`:
 
 | File | What it holds |
 |---|---|
-| `user.db` | Your notes, out-of-era choices and settings. Wiki updates never touch it. |
-| `wiki.db` | Downloaded wiki data. It can always be downloaded again. |
+| `user.db` | Your characters, notes, out-of-era choices and settings. Updates never touch it. |
+| `wiki.db` | The game data, from HXIHelper Resources or the wiki. It can always be downloaded again. |
 | `config.json` | Settings such as the port (`8642`). Edit it if another program uses that port. |
 | `logs\` | Log files, useful if something goes wrong. |
 
-Reinstalling or upgrading keeps this folder. Uninstalling asks whether to delete it.
+HXIHelper only listens on `127.0.0.1`, so other devices can't reach it. Its only network traffic is
+downloading data (from HXIHelper Resources on Google Drive, or from the wiki if you use Data tools), plus a
+once-a-day check of this repository's Releases page so it can tell you about a new version. It never
+installs updates by itself. **✉ Feedback** opens a Google Form in your browser; HXIHelper sends nothing
+itself.
 
-HXIHelper only listens on `127.0.0.1`, so other devices can't reach it. Its only network traffic is to
-the wiki, plus a once-a-day check of this repository's Releases page so it can tell you about a new
-version. It never installs updates by itself.
+For whoever maintains HXIHelper Resources: the diamond at the right end of the footer opens **Data tools**,
+with **Export wiki data** and **Update from the wiki** (slow, one page every 10 seconds, as the wiki asks).
 
 ## Development
 

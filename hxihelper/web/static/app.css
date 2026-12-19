@@ -147,7 +147,10 @@ table.kv tr.strong th, table.kv tr.strong td { color: var(--ink); font-weight: 7
 .note-edit { width: 100%; margin-top: .6rem; resize: vertical; font: inherit; }
 .note-hint { font-size: .78rem; margin: .4rem 0 0; }
 
-.footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 1.5rem; }
+.footer { text-align: center; color: var(--muted); font-size: .82rem; padding: 1.5rem;
+  display: flex; justify-content: center; align-items: center; gap: .6rem; flex-wrap: wrap; }
+/* v0.3.6: the app icon, small, on each side of the footer line */
+.footer-icon { width: 16px; height: 16px; flex: none; }
 
 /* Jobs (v0.2.1) */
 .job-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .8rem; }
@@ -412,3 +415,14 @@ input[type=number] { font: inherit; width: 4.2rem; padding: .2rem .3rem; border:
 
 /* Feedback button (v0.3.5): a link that looks like the other header buttons */
 a.btn { display: inline-block; text-decoration: none; color: var(--ink); }
+
+/* Data tools (v0.3.6): the diamond at the right of the footer is a button with no look of its own */
+.footer-icon-btn { background: none; border: 0; padding: 0; margin: 0; cursor: default; line-height: 0; }
+.footer-icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.data-tools { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink);
+  padding: 1.1rem 1.2rem; width: min(30rem, 92vw); }
+.data-tools::backdrop { background: rgba(0, 0, 0, .35); }
+.data-tools h2 { margin: 0 0 .3rem; }
+.data-tools-list { display: flex; flex-direction: column; gap: .4rem; margin: .8rem 0; }
+.data-tools-list .menu-item { border: 1px solid var(--line); border-radius: 8px; }
+.data-tools-close { display: flex; justify-content: flex-end; margin: 0; }

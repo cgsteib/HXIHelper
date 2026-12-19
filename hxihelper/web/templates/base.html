@@ -16,39 +16,10 @@
     {% endfor %}
   </nav>
   <div class="spacer"></div>
-  <details class="menu" id="update-menu">
-    <summary class="btn" id="update-btn" title="Get the latest data">⟳ Update</summary>
-    <div class="menu-panel" role="menu">
-      <button type="button" role="menuitem" class="menu-item menu-default" data-action="update" data-source="resources">
-        <strong>From HXIHelper Resources <span class="badge">Default</span></strong>
-        <span class="muted small">Download the ready-made data file, if it's newer than the data you have. Takes a
-          minute or so.</span>
-      </button>
-      <button type="button" role="menuitem" class="menu-item" data-action="update" data-source="wiki">
-        <strong>From the wiki</strong>
-        <span class="muted small">Download new and changed pages from horizonffxi.wiki itself, slowly (one page every
-          few seconds, as the wiki asks).</span>
-      </button>
-    </div>
-  </details>
-  <details class="menu" id="data-menu">
-    <summary class="btn" title="Save the wiki data to a file, or load it from one">⇩ Export</summary>
-    <div class="menu-panel" role="menu">
-      <a role="menuitem" class="menu-item" href="/api/wiki-data/export" download>
-        <strong>Export wiki data</strong>
-        <span class="muted small">Save everything downloaded from the wiki to one .zip file (with a "timestamp" file
-          inside saying when), for another copy of HXIHelper. Your characters, notes and settings aren't included.</span>
-      </a>
-      <button type="button" role="menuitem" class="menu-item" data-action="import-data">
-        <strong>Import wiki data…</strong>
-        <span class="muted small">Load an export file in place of this copy's wiki data. Your characters, notes and
-          settings stay as they are.</span>
-      </button>
-    </div>
-  </details>
+  <button type="button" class="btn" id="update-btn" data-action="update" data-source="resources"
+          title="Download the latest data from HXIHelper Resources, if it's newer than yours">⟳ Update</button>
   <a class="btn" id="feedback-btn" href="{{ feedback_url() }}" target="_blank" rel="noopener noreferrer"
      title="Report a problem or suggest an idea (opens a Google Form in a new tab)">✉ Feedback</a>
-  <input type="file" id="import-file" accept=".zip,.db,.hxidata" hidden>
 </header>
 
 {% if latest_release %}
@@ -72,9 +43,30 @@
 </main>
 
 <footer class="footer">
-  HXIHelper {{ version }} · data from <a href="https://horizonffxi.wiki" target="_blank" rel="noopener">horizonffxi.wiki</a>
-  · runs only on this computer
+  <img class="footer-icon" src="/static/icon.png" alt="" width="16" height="16">
+  <span>HXIHelper {{ version }} · data from <a href="https://horizonffxi.wiki" target="_blank" rel="noopener">horizonffxi.wiki</a>
+  · runs only on this computer</span>
+  <button type="button" class="footer-icon-btn" data-action="data-tools" aria-label="Data tools"
+          aria-haspopup="dialog"><img class="footer-icon" src="/static/icon.png" alt="" width="16" height="16"></button>
 </footer>
+<dialog id="data-tools" class="data-tools" aria-labelledby="data-tools-title">
+  <h2 id="data-tools-title">Data tools</h2>
+  <p class="muted small">For keeping HXIHelper Resources up to date. Neither touches your characters, notes or
+    settings.</p>
+  <div class="data-tools-list">
+    <a class="menu-item" href="/api/wiki-data/export" download data-action="close-data-tools">
+      <strong>Export wiki data</strong>
+      <span class="muted small">Save everything downloaded from the wiki to one .zip file, with a "timestamp" file
+        inside saying when. Your characters, notes and settings aren't included.</span>
+    </a>
+    <button type="button" class="menu-item" data-action="update" data-source="wiki">
+      <strong>Update from the wiki</strong>
+      <span class="muted small">Download new and changed pages from horizonffxi.wiki itself, slowly (one page every
+        few seconds, as the wiki asks).</span>
+    </button>
+  </div>
+  <form method="dialog" class="data-tools-close"><button class="btn">Close</button></form>
+</dialog>
 <script src="/static/app.js?v={{ version }}"></script>
 {% block scripts %}{% endblock %}
 </body>

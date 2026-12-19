@@ -112,6 +112,20 @@ def test_full_flow(tmp_path):
             from hxihelper import FEEDBACK_FORM, __version__
             assert (f'href="{FEEDBACK_FORM}?usp=pp_url&amp;entry.1895011805={__version__}" target="_blank" '
                     'rel="noopener noreferrer"') in home and "✉ Feedback" in home
+            assert home.count('class="footer-icon" src="/static/icon.png"') == 2   # v0.3.6: the icon each side
+            # v0.3.6: ⟳ Update is Resources only; Export and Update from the wiki are in the Data tools dialog,
+            # opened by the right-hand footer icon; Import is gone.
+            header = home.split("</header>")[0]
+            assert 'id="update-btn" data-action="update" data-source="resources"' in header
+            assert "Export" not in header and "Import" not in home and 'data-source="wiki"' not in header
+            dialog = home.split('<dialog id="data-tools"')[1].split("</dialog>")[0]
+            assert 'href="/api/wiki-data/export"' in dialog and 'data-source="wiki"' in dialog
+            assert 'data-action="data-tools"' in home.split("<footer")[1]
+            # Static files are re-checked every time, so a changed app.js is never a stale cached one.
+            r = await client.get("/static/app.js")
+            assert r.headers["Cache-Control"] == "no-cache" and "Last-Modified" in r.headers
+            r = await client.get("/static/app.js", headers={"If-Modified-Since": r.headers["Last-Modified"]})
+            assert r.status == 304
 
             # ---- Update: robots, sitemaps, list pages, then item pages.
             start_update(ctx)

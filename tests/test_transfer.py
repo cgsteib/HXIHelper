@@ -7,10 +7,10 @@ import sqlite3
 import zipfile
 from datetime import datetime
 
-import aiohttp
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+from hxihelper import transfer
 from hxihelper.config import AppPaths, Settings
 from hxihelper.refresh import start_update
 from hxihelper.web.app import build_context, create_app
@@ -68,13 +68,28 @@ def test_export_then_import_into_an_empty_copy(tmp_path):
 
             # Copy B has no wiki data, but its user already has a character.
             assert "The database is empty" in await (await b.get("/")).text()
-            assert "Load from an export file" in await (await b.get("/")).text()
+            assert "Load from an export file" not in await (await b.get("/")).text()   # Import removed (v0.3.6)
+            assert (await b.post("/api/wiki-data/import", headers=H)).status in (404, 405)
             cid = (await (await b.post("/api/profiles", json={"name": "Bea", "race": "Mithra-Female"}, headers=H)).json())["id"]
 
-            async def upload(payload, name="x.hxidata", headers=H):
-                form = aiohttp.FormData()
-                form.add_field("file", payload, filename=name)
-                return await b.post("/api/wiki-data/import", data=form, headers=headers)
+            # v0.3.6: Import isn't in the app any more; its loader is what Update › HXIHelper Resources uses.
+            class Result:
+                def __init__(self, status, body):
+                    self.status, self.body = status, body
+
+                async def text(self):
+                    return self.body if isinstance(self.body, str) else str(self.body)
+
+                async def json(self):
+                    return self.body
+
+            async def upload(payload, name="x.hxidata"):
+                path = tmp_path / ("upload-" + name)
+                path.write_bytes(payload)
+                try:
+                    return Result(200, {"ok": True, **await transfer.import_upload(b_ctx, path)})
+                except transfer.ImportError_ as exc:
+                    return Result(400, str(exc))
 
             # Not an export: refused, nothing changed.
             r = await upload(b"hello")
@@ -92,7 +107,6 @@ def test_export_then_import_into_an_empty_copy(tmp_path):
             assert r.status == 200, await r.text()
             r = await upload(gzip.compress(b"not a database"))
             assert r.status == 400
-            assert (await upload(data, headers={})).status == 403        # the usual write protection
 
             # An export from v0.3.0 / v0.3.1 (gzip, .hxidata) still imports.
             r = await upload(old_format, name="old.hxidata")

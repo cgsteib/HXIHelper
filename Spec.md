@@ -81,15 +81,15 @@ flag, and sortable tables.
   robots.txt, the crawl delay, one request at a time, retries with backoff, a User-Agent that
   identifies the app, and 404 handling. Requests are queued, and an on-demand request from the user
   (see §5.2) can jump the queue but never the delay.
-- **Refreshing:** downloads start only when the user clicks **Update**. *(v0.3.3)* **⟳ Update**
-  opens a menu with two sources:
-  - **From HXIHelper Resources** (the default: first, marked "Default", and focused, so Enter
-    picks it). The owner publishes an export (see Export / Import below) as two shared Google
+- **Refreshing:** downloads start only when the user clicks **Update**. *(v0.3.6)* **⟳ Update** in
+  the header does one thing: update from HXIHelper Resources. Updating from the wiki is in the
+  hidden **Data tools** dialog (see below). (v0.3.3–v0.3.5 showed both as a menu under ⟳ Update.)
+  - **From HXIHelper Resources** (⟳ Update). The owner publishes an export (see Export / Import below) as two shared Google
     Drive files: `timestamp` and the export .zip. HXIHelper first downloads `timestamp`
     (file id `1vbM_sJ3-jnB3gnJJ_0AqP0GuL7y9fy4H`) and compares it with the date of the data it
     has. Only if Resources is newer does it download the .zip (file id
     `1O4E0hfFDPl_IZaZEA4tbl1HDa6S94yuQ`; either the export .zip or the `wiki.db` taken out of
-    it) and load it exactly like **Import wiki data**: all wiki
+    it) and load it (the loader that was Import wiki data before v0.3.6): all wiki
     data is replaced, the user's own data is untouched, and downloads in progress stop.
     - "The date of the data it has" is when the last update of any kind was made: the
       timestamp of the last Resources update or imported export, or the time the last wiki
@@ -103,10 +103,10 @@ flag, and sortable tables.
     - If it's already up to date, the progress bar says so with both dates. If the timestamp
       can't be read, Google Drive can't be reached, or the file can't be loaded, the update stops
       with the reason and the existing data is kept.
-  - **From the wiki**: the update described below.
-  - Either one runs as the same "update" job, so only one runs at a time; the button shows
-    "Updating…" meanwhile. On a fresh install, the start page's **Download data now** uses
-    Resources, and **Download from the wiki** is offered next to it.
+  - **Update from the wiki** (in Data tools): the update described below.
+  - Either one runs as the same "update" job, so only one runs at a time; ⟳ Update shows
+    "Updating…" and is disabled meanwhile. On a fresh install, the start page offers only
+    **Download data now**, which uses Resources.
   - An unfinished first pass of the wiki download resumes automatically when HXIHelper starts.
     Automatic scheduled refreshes may be added later.
 - **Change detection:** the wiki publishes sitemaps, rewritten daily, that list every article and
@@ -121,8 +121,17 @@ flag, and sortable tables.
     re-fetches them.
   - The HTTP `Last-Modified` header is **not** used. It reflects when the wiki's cache rendered the
     page, not when it was edited.
-- **Export / Import of the wiki data** *(v0.3.0)*: an **⇩ Export** button to the right of
-  **⟳ Update** opens a small menu:
+- **Data tools** *(v0.3.6)*: the diamond icon at the right end of the footer line is a button
+  with no look of its own (no border, no tooltip; it shows a focus ring for keyboard users). It
+  opens the **Data tools** dialog, for the owner keeping HXIHelper Resources up to date, with
+  **Export wiki data** and **Update from the wiki**. Esc, **Close** or a click outside it closes
+  it; choosing either option closes it too.
+- *(v0.3.6)* Files under `/static/` (scripts, styles, pictures) are sent with
+  `Cache-Control: no-cache`, so the browser checks for a newer copy each time (a quick "not
+  modified" when unchanged). Before, a browser could keep using a script it had saved under the
+  same `?v=<version>` address after the file changed within one version.
+- **Export / Import of the wiki data** *(v0.3.0; v0.3.6: Export moved to Data tools, Import
+  removed)*. Before v0.3.6 an **⇩ Export** button to the right of **⟳ Update** opened a menu:
   - **Export wiki data** downloads everything HXIHelper has from the wiki as one file,
     `HXIHelper-wiki-data-<date>.zip`: recipes, fish, weapons and armor with their item pages,
     weapon skills, jobs and their pages, job pictures, and the page dates. The .zip holds
@@ -134,7 +143,9 @@ flag, and sortable tables.
     *(v0.3.4)* Import also accepts the `wiki.db` taken out of an export's .zip. It's
     recognised as an export by the `hxi_export` table inside it, so any other database is
     still refused.
-  - **Import wiki data…** loads such a file in place of this copy's wiki data. It asks first, then
+  - *(Removed in v0.3.6, with the start page's "Load from an export file" and the
+    `/api/wiki-data/import` route; its loader stays, for Update from Resources.)*
+    **Import wiki data…** loaded such a file in place of this copy's wiki data. It asks first, then
     stops any download in progress and replaces the wiki tables in one step. A failed import
     changes nothing. The user's own data is untouched.
   - A fresh install's start page also offers **Load from an export file**, as an alternative to
@@ -159,7 +170,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.3.5 (the owner asked for the Feedback button and form as the next patch version). The version number changes only when the owner
+- **Versioning:** the app is at version 0.3.6 (the owner asked for the footer icons, the hidden Data tools dialog and a Resources-only Update as the next patch version). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -173,8 +184,13 @@ flag, and sortable tables.
 
 ### 5.0 App-wide features (all modules)
 
+**Footer** *(v0.3.6)*
+- Every page ends with one line: "HXIHelper <version> · data from horizonffxi.wiki (a link) · runs
+  only on this computer", with HXIHelper's diamond icon (the one next to "HXIHelper" at the top
+  left), 16 px, on each side of it.
+
 **Feedback** *(v0.3.5)*
-- A **✉ Feedback** button at the right of the header, after ⇩ Export, on every page. It opens
+- A **✉ Feedback** button at the right of the header, after ⟳ Update, on every page. It opens
   the owner's Google Form, **HXIHelper Feedback Form** (Drive: My Drive › FFXI › HXIHelper), in a
   new browser tab.
 - The form asks for:
@@ -739,6 +755,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-19 | v0.3.6: the app's diamond icon on each side of the footer line; the right-hand one is a hidden button opening a Data tools dialog with Export wiki data and Update from the wiki; ⟳ Update now only updates from HXIHelper Resources; Import wiki data removed (version, wiki link, runs only on this computer) | Owner request (next patch version) |
 | 2026-12-19 | v0.3.5: ✉ Feedback button opening the owner's Google Form (email, bug or use case, description, version pre-filled); answers are appended to the linked HXIHelper Feedback spreadsheet | Owner request (next patch version); the version question was added so bug reports say which version they're about |
 | 2026-12-19 | v0.3.4: race badges (original drawings, one per race and sex) replace the job picture on the Profile tab's character tiles, and each tile says how many jobs are at 75 (or the highest job, when none is). Import and Update › From HXIHelper Resources accept the plain `wiki.db` taken out of an export's .zip (still checked for the `hxi_export` table), as the owner hosts it on Google Drive next to the `timestamp` file | Owner request (fix as the next patch version; badges added to the same version, before its release) |
 | 2026-12-18 | v0.3.3: Update offers HXIHelper Resources (default: a published export on Google Drive, downloaded only when its timestamp is newer than this copy's data) or the wiki; gearset page drops the Pieces table and gains a Compare panel (piece in the slot, and the one pointed at in the list, with the stat changes); gear lists A-Z in the gearset picker and the profile's gear tabs; Haste and PDT suggestion buttons | Owner request (next patch version). "Last update" taken as the date of the data now loaded, whichever source it came from |
