@@ -20,8 +20,8 @@ you use it in your web browser. It collects game reference data from the
 - **Profile:** your characters, with their race and sex, each job's level, general and job merits, the gear they own,
   shown as one tab per slot (add it from a slot's tab or with **I have this** on any item page) and named gearsets built
   from that gear.
-- **Gearset helpers:** each gearset shows its total stats, and **Suggest gear** (Weapon skill… or Evasion) suggests
-  the best of a character's own gear for a chosen weapon skill or for evasion.
+- **Gearset helpers:** each gearset shows its total stats, and **Suggest gear** (Weapon skill…, Evasion, Haste or PDT) suggests
+  the best of a character's own gear for a chosen weapon skill, evasion, haste or less physical damage taken.
 - **Export / Import:** **⇩ Export** saves all the wiki data to one .zip file (with a timestamp file inside) that another copy of HXIHelper can
   load instead of downloading everything (your characters and notes aren't included).
 - **Private notes** on any page, and your own **out-of-era** flag for any item. Both stay on your computer.
@@ -46,7 +46,9 @@ HXIHelper follows the wiki's request to wait **10 seconds between pages** and do
   item moves it to the front of the queue.
 - **Job explanations** (abilities, traits, spells): about **2.5 hours** the first time, also in the
   background. Opening a job moves its pages to the front of the queue.
-- **Later updates** (the ⟳ Update button) only download pages that changed on the wiki since last time.
+- **The quick way:** **⟳ Update › From HXIHelper Resources** (the default) downloads a ready-made data file
+  instead, in about a minute, whenever it's newer than the data you have.
+- **Later updates from the wiki** (**⟳ Update › From the wiki**) only download pages that changed since last time.
 
 ## Your data
 

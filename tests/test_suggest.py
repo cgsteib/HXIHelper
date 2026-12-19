@@ -97,7 +97,8 @@ def test_suggest_and_apply(tmp_path):
 
             # Evasion set (v0.3.2): Evasion x1, AGI x0.5. Emperor Hairpin (Evasion +10, AGI +3) = 11.5
             # beats Optical Hat (Evasion +10) = 10; weapon slots keep what's there (changing them resets TP).
-            assert 'data-action="evasion-suggest"' in text
+            assert 'data-kind="evasion"' in text and 'data-kind="haste"' in text and 'data-kind="pdt"' in text
+            assert "<h2>Pieces</h2>" not in text and 'id="compare"' in text      # v0.3.3
             r = await client.post(f"/api/gearsets/{gid}/evasion-suggest", json={}, headers=H)
             assert r.status == 200, await r.text()
             ev = await r.json()
@@ -108,6 +109,27 @@ def test_suggest_and_apply(tmp_path):
                                                                                    ("Optical Hat", 10.0)]
             assert slots["main"]["pick"] == "__keep__" and "resets your TP" in slots["main"]["note"]
             assert slots["body"]["pick"] == "" and slots["body"]["choices"] == []
+
+            # Haste and PDT sets (v0.3.3) use the same route; nothing owned here has either.
+            for kind, title in (("haste", "a haste set"), ("pdt", "a PDT (physical damage taken) set")):
+                r = await client.post(f"/api/gearsets/{gid}/set-suggest/{kind}", json={}, headers=H)
+                assert r.status == 200, await r.text()
+                got = await r.json()
+                assert got["title"] == title and got["kind"] == kind
+                assert {x["slot"]: x for x in got["slots"]}["main"]["pick"] == "__keep__"
+            assert (await client.post(f"/api/gearsets/{gid}/set-suggest/magic", json={}, headers=H)).status == 400
+            ev2 = await (await client.post(f"/api/gearsets/{gid}/set-suggest/evasion", json={}, headers=H)).json()
+            assert ev2["slots"] == ev["slots"]
+
+            # Choosing gear for a slot (v0.3.3): A-Z, with the piece in the slot now and what a swap changes.
+            cand = await (await client.get(f"/api/gearsets/{gid}/candidates/head?all=1")).json()
+            assert [i["name"] for i in cand["items"]] == ["Emperor Hairpin", "Optical Hat"]
+            assert cand["slot_label"] == "Head" and cand["current"]["name"] == "Optical Hat"
+            assert "Accuracy" in cand["current"]["stats"]
+            hairpin = cand["items"][0]
+            changes = {c["name"]: c["value"] for c in hairpin["change"]}
+            assert changes["AGI"] == 3 and changes["Accuracy"] < 0 and "Evasion" not in changes
+            assert cand["items"][1]["change"] == []                   # the piece already there
         finally:
             await client.close()
             await wiki.close()

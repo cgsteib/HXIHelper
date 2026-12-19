@@ -19,6 +19,7 @@ from ..modules.fishing.module import FishingModule
 from ..modules.jobs.module import JobsModule
 from ..modules.profiles.module import ProfilesModule
 from ..refresh import start_update
+from ..resources import start_resources_update
 from ..updates import update_loop
 from ..userdata import UserData
 from ..wiki.client import WikiClient
@@ -92,8 +93,12 @@ async def jobs(request: web.Request):
 
 
 async def update(request: web.Request):
+    """Update from HXIHelper Resources (the default, v0.3.3) or from the wiki (?source=wiki)."""
     ctx: AppContext = request.app[CTX_KEY]
-    job = start_update(ctx)
+    source = request.query.get("source", "resources")
+    if source not in ("resources", "wiki"):
+        raise web.HTTPBadRequest(text="Unknown update source.")
+    job = start_resources_update(ctx) if source == "resources" else start_update(ctx)
     return web.json_response(job.to_json())
 
 

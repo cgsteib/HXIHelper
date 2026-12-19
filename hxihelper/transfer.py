@@ -171,6 +171,9 @@ def replace_wiki_data(wiki_path: Path, import_db: Path) -> dict:
         con.execute("INSERT OR REPLACE INTO main.meta(key, value) VALUES ('imported_at', ?)", (_now(),))
         con.execute("INSERT OR REPLACE INTO main.meta(key, value) VALUES ('imported_export_date', ?)",
                     (info.get("exported_at"),))
+        if info.get("exported_at"):     # the data is as new as the export (v0.3.3, for Update › Resources)
+            con.execute("INSERT OR REPLACE INTO main.meta(key, value) VALUES ('data_timestamp', ?)",
+                        (info.get("exported_at"),))
         con.commit()
         con.execute("DETACH DATABASE src")
     except BaseException:
@@ -181,14 +184,14 @@ def replace_wiki_data(wiki_path: Path, import_db: Path) -> dict:
     return {"tables": copied, "exported_at": info.get("exported_at"), "app_version": info.get("app_version")}
 
 
-async def import_upload(ctx, upload: Path) -> dict:
+async def import_upload(ctx, upload: Path, keep_job=None) -> dict:
     """Stop the downloads, replace the wiki data, then let the modules pick up again."""
     work = ctx.paths.data_dir / "tmp"
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         db = await asyncio.to_thread(unpack, upload, Path(tmp))
         # Nothing may write wiki data while it's being replaced.
-        running = [j for j in ctx.jobs.jobs.values() if j.state == "running"]
+        running = [j for j in ctx.jobs.jobs.values() if j.state == "running" and j is not keep_job]
         for job in running:
             ctx.jobs.cancel(job.id)
         await asyncio.gather(*(j.task for j in running if j.task), return_exceptions=True)

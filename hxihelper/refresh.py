@@ -60,6 +60,8 @@ async def run_update(ctx, job) -> str:
                         f"was kept ({exc}). Try again later.") from exc
 
     def stamp(con):
-        set_meta(con, "last_update", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        set_meta(con, "last_update", now)
+        set_meta(con, "data_timestamp", now)   # compared with HXIHelper Resources (v0.3.3)
     await asyncio.to_thread(ctx.wiki_db.call, stamp)
     return "Updated: " + "; ".join(summaries) + "."

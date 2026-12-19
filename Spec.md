@@ -81,8 +81,33 @@ flag, and sortable tables.
   robots.txt, the crawl delay, one request at a time, retries with backoff, a User-Agent that
   identifies the app, and 404 handling. Requests are queued, and an on-demand request from the user
   (see §5.2) can jump the queue but never the delay.
-- **Refreshing:** downloads start only when the user clicks **Update**. An unfinished first pass
-  resumes automatically when HXIHelper starts. Automatic scheduled refreshes may be added later.
+- **Refreshing:** downloads start only when the user clicks **Update**. *(v0.3.3)* **⟳ Update**
+  opens a menu with two sources:
+  - **From HXIHelper Resources** (the default: first, marked "Default", and focused, so Enter
+    picks it). The owner publishes an export (see Export / Import below) as two shared Google
+    Drive files: `timestamp` and the export .zip. HXIHelper first downloads `timestamp`
+    (file id `1vbM_sJ3-jnB3gnJJ_0AqP0GuL7y9fy4H`) and compares it with the date of the data it
+    has. Only if Resources is newer does it download the .zip (file id
+    `1O4E0hfFDPl_IZaZEA4tbl1HDa6S94yuQ`) and load it exactly like **Import wiki data**: all wiki
+    data is replaced, the user's own data is untouched, and downloads in progress stop.
+    - "The date of the data it has" is when the last update of any kind was made: the
+      timestamp of the last Resources update or imported export, or the time the last wiki
+      update finished, whichever was last (stored as `data_timestamp` in `wiki.db`'s meta table;
+      copies from before v0.3.3 use the last wiki update or import date). So data already newer
+      than Resources (e.g. a wiki update since) is never replaced by older data.
+    - Downloads use `drive.usercontent.google.com/download?id=…&export=download&confirm=t`. When
+      Google Drive answers with its "can't scan this file for viruses" page instead of the file,
+      HXIHelper submits that page's download form once. These requests go to Google, not the
+      wiki, so the wiki's crawl delay doesn't apply.
+    - If it's already up to date, the progress bar says so with both dates. If the timestamp
+      can't be read, Google Drive can't be reached, or the file can't be loaded, the update stops
+      with the reason and the existing data is kept.
+  - **From the wiki**: the update described below.
+  - Either one runs as the same "update" job, so only one runs at a time; the button shows
+    "Updating…" meanwhile. On a fresh install, the start page's **Download data now** uses
+    Resources, and **Download from the wiki** is offered next to it.
+  - An unfinished first pass of the wiki download resumes automatically when HXIHelper starts.
+    Automatic scheduled refreshes may be added later.
 - **Change detection:** the wiki publishes sitemaps, rewritten daily, that list every article and
   category page with its last-edit date (`<lastmod>`). A refresh downloads the sitemaps first (two
   compressed files), compares each page's date with the date stored when that page was last
@@ -130,7 +155,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.3.2 (the owner asked for the export timestamp and evasion sets as the next patch version). The version number changes only when the owner
+- **Versioning:** the app is at version 0.3.3 (the owner asked for Update from HXIHelper Resources, the gearset compare panel, alphabetical gear lists, and Haste and PDT suggestions as the next patch version). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -514,14 +539,23 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
   - *(v0.2.4)* The Gear panel has **one tab per item slot** (Main, Sub, Ranged, Ammo, Head, Neck,
     Ear, Body, Hands, Ring, Back, Waist, Legs, Feet), each showing how many pieces the character
     has. A tab lists that slot's gear, with quantities, and has a search to add gear for that
-    slot (plus the box for adding an item from its wiki page). It opens on the first slot with
-    gear. The open tab is kept in the page address, so it stays open after a change. The arrow
+    slot (plus the box for adding an item from its wiki page). *(v0.3.3)* Each tab lists its gear
+    in alphabetical order. It opens on the first slot with gear. The open tab is kept in the page address, so it stays open after a change. The arrow
     keys move between tabs. Gear no longer in the item lists gets its own tab.
   - Every item page in Weapons / Armor has an **I have this** box: pick a character and how
     many; 0 removes it. The box also says which characters own the item.
 - **Gearsets:** named sets for one of the character's jobs. The set shows the 16 equipment slots
   (Main, Sub, Ranged, Ammo, Head, Neck, Ear 1, Ear 2, Body, Hands, Ring 1, Ring 2, Back, Waist,
   Legs, Feet); clicking a slot lists the character's owned gear for it, with a search box.
+  *(v0.3.3)* The list is in alphabetical order.
+  - *(v0.3.3)* **Compare:** clicking a slot also shows, under the slot grid, the piece in that slot
+    now (name, level, weapon DMG and Delay, and its stats from the wiki), or says the slot is
+    empty. Pointing at a piece in the list (or moving to it with the keyboard) shows that piece
+    the same way underneath, with what swapping it in would change: one chip per stat, gains
+    green and losses red (less damage taken counts as a gain). The last piece pointed at stays
+    shown. Close hides the list and the comparison.
+  - *(v0.3.3)* The **Pieces** table that used to be at the bottom of the gearset page is gone; the
+    slot grid, Total stats and Compare show the same.
   - **Usable items only:** the list shows owned items for that slot that the job can equip, at or
     below the job's current level. Items whose jobs the wiki doesn't list are included and
     flagged. A **Show everything I own for this slot** toggle lists all owned items for the slot.
@@ -580,6 +614,14 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
     gives about half a point of evasion). Main, Sub and Ranged default to **Keep**, because
     changing them in the game resets TP; the pieces that would help are still listed for the user
     to choose. With a two-handed weapon in Main, Sub stays empty.
+  - *(v0.3.3)* **Haste** and **PDT**, two more buttons that work like Evasion (same preview, and
+    Main, Sub and Ranged kept by default):
+    - Haste: gear Haste, each 1% counts 1.
+    - PDT (physical damage taken): each 1% of "Physical damage taken −N%" or "Damage taken −N%"
+      counts 1, and DEF ×0.05 (40 DEF counts as much as 2%), mostly to choose between pieces
+      without PDT. Magic and breath damage taken don't count.
+    - Haste or damage taken that applies only in some situations (latent effects, sets, pets)
+      doesn't count, as in Total stats.
   - Problems are flagged on the slot instead of blocking: an item the job can't equip, one above
     the job's level, gear the character no longer owns.
 - Private notes work on the Profile tab, each character and each gearset.
@@ -666,6 +708,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-18 | v0.3.3: Update offers HXIHelper Resources (default: a published export on Google Drive, downloaded only when its timestamp is newer than this copy's data) or the wiki; gearset page drops the Pieces table and gains a Compare panel (piece in the slot, and the one pointed at in the list, with the stat changes); gear lists A-Z in the gearset picker and the profile's gear tabs; Haste and PDT suggestion buttons | Owner request (next patch version). "Last update" taken as the date of the data now loaded, whichever source it came from |
 | 2026-12-18 | v0.3.2: the export is a .zip with `wiki.db` and a `timestamp` file (a browser download is one file, so the timestamp goes inside it; old .hxidata exports still import); an Evasion button for gearset suggestions, keeping the weapon slots by default since changing them resets TP | Owner request (next patch version) |
 | 2026-12-18 | v0.3.1: fixes the Windows installer build (the crawl delay is re-checked after waiting; the timing test allows for the Windows clock); tests run on Linux and Windows on every push; characters have a race and sex, chosen when created and changeable on the profile | Owner's choices (v0.3.1 rather than re-using v0.3.0) |
 | 2026-12-17 | v0.3.0: Export / Import of the wiki data (Export menu next to Update, plus "Load from an export file" on a fresh install's start page); weapon-skill gearset suggestions from the character's own gear, with a per-slot choice and one-step apply | Owner request; owner chose own gear only, and Import in the Export menu + start page |

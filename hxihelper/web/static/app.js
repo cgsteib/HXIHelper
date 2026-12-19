@@ -50,8 +50,10 @@
     }
     const updating = data.jobs.some((j) => j.id === "update" && j.state === "running");
     if (updateBtn) {
-      updateBtn.disabled = updating;
+      updateBtn.classList.toggle("busy", updating);
+      updateBtn.setAttribute("aria-disabled", String(updating));
       updateBtn.textContent = updating ? "⟳ Updating…" : "⟳ Update";
+      if (updating && updateMenu) updateMenu.open = false;
     }
     // Reload list pages when the list update finishes, so new data shows up.
     const running = new Set(data.jobs.filter((j) => j.state === "running").map((j) => j.id));
@@ -74,11 +76,29 @@
       .catch(() => { pollTimer = setTimeout(poll, 15000); });
   }
 
-  function startUpdate() {
-    api("POST", "/api/update").then(poll).catch((e) => alert("Could not start the update: " + e));
+  // ⟳ Update offers two sources (v0.3.3): HXIHelper Resources (the default) or the wiki.
+  const updateMenu = document.getElementById("update-menu");
+  function startUpdate(source) {
+    if (updateMenu) updateMenu.open = false;
+    api("POST", "/api/update?source=" + encodeURIComponent(source || "resources"))
+      .then(poll).catch((e) => alert("Could not start the update: " + e));
   }
-  if (updateBtn) updateBtn.addEventListener("click", startUpdate);
-  document.querySelectorAll('[data-action="update"]').forEach((b) => b.addEventListener("click", startUpdate));
+  if (updateMenu) {
+    updateBtn.addEventListener("click", (e) => {
+      if (updateBtn.classList.contains("busy")) e.preventDefault();   // one update at a time
+    });
+    updateMenu.addEventListener("toggle", () => {
+      if (updateMenu.open) updateMenu.querySelector(".menu-default").focus();   // Enter = the default
+    });
+    document.addEventListener("click", (e) => {
+      if (updateMenu.open && !updateMenu.contains(e.target)) updateMenu.open = false;
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && updateMenu.open) { updateMenu.open = false; updateBtn.focus(); }
+    });
+  }
+  document.querySelectorAll('[data-action="update"]').forEach((b) =>
+    b.addEventListener("click", () => startUpdate(b.dataset.source)));
   poll();
 
   // ------------------------------------------------------------ notes

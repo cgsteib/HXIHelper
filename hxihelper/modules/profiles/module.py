@@ -28,10 +28,10 @@ from . import (
     race_id,
     race_label,
 )
-from .stats import total_stats
+from .stats import stat_change, total_stats
 from .store import ProfilesStore
 from .suggest import (
-    EVASION_WEIGHTS,
+    STAT_SETS,
     TP_SLOTS,
     requirement_notes,
     score_item,
@@ -83,6 +83,12 @@ def usable_by(row, job: str) -> bool | None:
     if "ALL JOBS" in jobs:
         return True
     return job in jobs.replace("/", " ").split()
+
+
+def _piece(row) -> dict:
+    """What the gearset page shows about one piece when comparing (v0.3.3)."""
+    weapon = f"DMG {row.damage} · Delay {row.delay}" if row.damage is not None else ""
+    return {"stats": row.stats or "", "weapon": weapon, "level": row.level}
 
 
 class ProfilesModule(Module):
@@ -268,6 +274,9 @@ class ProfilesModule(Module):
         rows = await equipment.slot_items(
             [SLOT_ITEM[slot]], text=text, job=None if show_all else job, max_level=None if show_all else level,
             keys=list(owned), weapon_types=weapon_types, show_out_of_era=show_ooe or show_all, limit=300)
+        # The piece in the slot now, to compare against (v0.3.3).
+        cur_key = gs["slots"].get(slot)
+        cur_row = (await equipment.items_by_keys([cur_key])).get(cur_key) if cur_key else None
         used_elsewhere: dict[str, list[str]] = {}
         for sid, key in gs["slots"].items():
             if sid != slot:
@@ -282,11 +291,16 @@ class ProfilesModule(Module):
                 "current": gs["slots"].get(slot) == r.key,
                 "usable": usable_by(r, job) is not False and not (r.level and r.level > level),
                 "jobs_unknown": usable_by(r, job) is None,
+                **_piece(r),
+                "change": stat_change(r.stats, cur_row.stats if cur_row else ""),
             })
+        items.sort(key=lambda it: (it["name"].lower(), it["key"]))     # alphabetical (v0.3.3)
         if not items and not note:
             note = ("You don't own anything for this slot yet. Add gear on the character's page."
                     if not show_all else "Nothing owned for this slot matches.")
-        return {"items": items, "note": note}
+        current = (_piece(cur_row) | {"key": cur_key, "name": cur_row.name} if cur_row
+                   else {"key": cur_key, "name": cur_key, "stats": "", "level": None} if cur_key else None)
+        return {"items": items, "note": note, "current": current, "slot_label": SLOT_LABEL[slot]}
 
     # --------------------------------------------------------------- pages
     def routes(self):
@@ -311,6 +325,7 @@ class ProfilesModule(Module):
             web.get("/api/gearsets/{gid}/ws-options", self.api_ws_options),
             web.post("/api/gearsets/{gid}/ws-suggest", self.api_ws_suggest),
             web.post("/api/gearsets/{gid}/evasion-suggest", self.api_evasion_suggest),
+            web.post("/api/gearsets/{gid}/set-suggest/{kind}", self.api_set_suggest),
             web.get("/api/gearsets/{gid}/candidates/{slot}", self.api_candidates),
         ]
 
@@ -346,7 +361,7 @@ class ProfilesModule(Module):
             slot = next((s for s in ITEM_SLOTS if s.lower() == (row.slot or "").lower()), None)
             (gear[slot] if slot else unknown).append({"key": key, "qty": qty, "row": row})
         for items in gear.values():
-            items.sort(key=lambda g: (-(g["row"].level or 0), g["row"].name.lower()))
+            items.sort(key=lambda g: (g["row"].name.lower(), g["key"]))      # alphabetical (v0.3.3)
         # v0.2.5 compact layout: every job as a tile, merit categories as meter rows,
         # gearsets as one line each with a few of their pieces.
         all_jobs = [{"abbr": a, "name": n, "have": a in char["jobs"], **char["jobs"].get(a, {})}
@@ -688,6 +703,18 @@ class ProfilesModule(Module):
 
     async def api_evasion_suggest(self, request: web.Request):
         """An evasion set from the character's own gear (v0.3.2)."""
+        return await self._stat_set(request, "evasion")
+
+    async def api_set_suggest(self, request: web.Request):
+        """Evasion, haste or PDT set from the character's own gear (v0.3.3)."""
+        kind = request.match_info["kind"]
+        if kind not in STAT_SETS:
+            raise _bad("Unknown kind of set.")
+        return await self._stat_set(request, kind)
+
+    async def _stat_set(self, request: web.Request, kind: str):
+        spec = STAT_SETS[kind]
+        weights = spec["weights"]
         char, gs = await self._gearset(request)
         equipment = self._equipment
         job, level = gs["abbr"], char["jobs"].get(gs["abbr"], {}).get("level", MIN_LEVEL)
@@ -707,7 +734,7 @@ class ProfilesModule(Module):
                 rows = []
             choices = []
             for r in rows:
-                score, adds = score_item(r, EVASION_WEIGHTS, False)
+                score, adds = score_item(r, weights, False)
                 if score > 0:
                     choices.append({"key": r.key, "name": r.name, "level": r.level, "score": score, "adds": adds,
                                     "qty": char["items"].get(r.key, 0)})
@@ -731,7 +758,7 @@ class ProfilesModule(Module):
                     entry["choices"].insert(0, pick)
             entry["pick"] = pick["key"] if pick else ("__keep__" if cur_key else "")
             slots.append(entry)
-        return web.json_response({"title": "an evasion set", "weights": EVASION_WEIGHTS["explain"],
+        return web.json_response({"title": spec["title"], "kind": kind, "weights": weights["explain"],
                                   "slots": slots})
 
     async def api_candidates(self, request: web.Request):

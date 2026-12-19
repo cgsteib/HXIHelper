@@ -47,6 +47,10 @@ class JobPaused(Exception):
     """Raise from a job to stop it in the 'paused' state (e.g. wiki unreachable)."""
 
 
+class JobFailed(Exception):
+    """Raise from a job to fail it with a message meant for the user as it is."""
+
+
 JobFn = Callable[[Job], Awaitable[str | None]]
 
 
@@ -81,6 +85,10 @@ class JobManager:
                 raise
             except JobPaused as exc:
                 job.state = "paused"
+                job.message = str(exc)
+            except JobFailed as exc:
+                log.warning("Job %s failed: %s", job_id, exc)
+                job.state = "failed"
                 job.message = str(exc)
             except Exception as exc:  # noqa: BLE001 - shown to the user
                 log.exception("Job %s failed", job_id)

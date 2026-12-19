@@ -17,7 +17,10 @@
     <h2 id="autogen-title">Suggest gear</h2>
     <div class="autogen-buttons">
       <button type="button" class="btn" data-action="ws-start" aria-expanded="false">Weapon skill…</button>
-      <button type="button" class="btn" data-action="evasion-suggest">Evasion</button>
+      <button type="button" class="btn" data-action="set-suggest" data-kind="evasion" data-what="evasion">Evasion</button>
+      <button type="button" class="btn" data-action="set-suggest" data-kind="haste" data-what="haste">Haste</button>
+      <button type="button" class="btn" data-action="set-suggest" data-kind="pdt" data-what="less physical damage taken"
+              title="Physical damage taken">PDT</button>
     </div>
   </div>
   <div class="ws-wizard" hidden>
@@ -32,7 +35,7 @@
     </div>
     <div class="ws-info small"></div>
     </div>
-    <p class="muted small evasion-intro" hidden>The best of {{ char.name }}'s own gear for evasion, for each slot. You can change any slot
+    <p class="muted small evasion-intro" hidden>The best of {{ char.name }}'s own gear for <span class="set-what">evasion</span>, for each slot. You can change any slot
       before using it. <button type="button" class="link-btn" data-action="ws-cancel">Close</button></p>
     <div class="ws-result" hidden>
       <p class="small muted ws-weights"></p>
@@ -51,6 +54,7 @@
 </section>
 
 <div class="gearset-layout">
+  <div class="gearset-main">
   <div class="slot-grid gear-grid">
     {% for s in slots %}
     <button type="button" class="slot-btn{% if s.key %} filled{% endif %}{% if s.problems %} problem{% endif %}" data-slot="{{ s.id }}"
@@ -60,6 +64,14 @@
       {% if s.problems %}<span class="slot-warn" aria-label="Problem">!</span>{% endif %}
     </button>
     {% endfor %}
+  </div>
+
+  <section class="card compare" id="compare" aria-live="polite" hidden>
+    <h2 class="compare-title"></h2>
+    <div class="compare-current"></div>
+    <div class="compare-other" hidden></div>
+    <p class="muted small compare-hint">Point at a piece in the list to see its stats here.</p>
+  </section>
   </div>
 
   <div class="gearset-side">
@@ -97,23 +109,6 @@
   </div>
 </div>
 
-<section class="card">
-  <h2>Pieces</h2>
-  <table class="data compact">
-    <thead><tr><th>Slot</th><th>Item</th><th class="c">Lv.</th><th>Stats</th><th>Notes</th></tr></thead>
-    <tbody>
-    {% for s in slots if s.key %}
-      <tr><td class="nowrap">{{ s.label }}</td>
-        <td class="nowrap">{% if s.row %}<a href="/equipment/item/{{ s.key|urlq }}">{{ s.row.name }}</a>{% else %}{{ s.key }}{% endif %}</td>
-        <td class="c">{{ s.row.level if s.row and s.row.level is not none else '' }}</td>
-        <td class="small">{% if s.row %}{% if s.row.kind == 'weapon' and s.row.damage is not none %}DMG {{ s.row.damage }} · Delay {{ s.row.delay }}<br>{% endif %}{{ s.row.stats|nl2br }}{% endif %}</td>
-        <td class="small warn-text">{{ s.problems|join(' ') }}</td></tr>
-    {% else %}
-      <tr><td colspan="5" class="muted">Nothing equipped yet.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</section>
 </div>
 {% endblock %}
 {% block scripts %}<script src="/static/profiles.js?v={{ version }}"></script>{% endblock %}

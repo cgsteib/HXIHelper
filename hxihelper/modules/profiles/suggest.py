@@ -56,10 +56,11 @@ def score_item(row, weights: dict, count_dmg: bool) -> tuple[float, list[str]]:
         score += row.damage * weights["dmg"]
         adds.append(f"DMG {row.damage}")
     for (name, unit), value in totals.items():
-        w = weights["stats"].get(name)
-        if w and not unit:
+        # Plain stats by name; percentage stats (Haste, damage taken) by lower-case name (v0.3.3).
+        w = weights.get("pct", {}).get(name.lower()) if unit == "%" else (None if unit else weights["stats"].get(name))
+        if w:
             score += value * w
-            adds.append(f"{name} {value:+d}")
+            adds.append(f"{name} {value:+d}{unit}" if isinstance(value, int) else f"{name} {value:+g}{unit}")
     return round(score, 2), adds
 
 
@@ -96,5 +97,18 @@ def requirement_notes(requirements: str, job_name: str, skill_cap: int | None) -
 EVASION_WEIGHTS = {"stats": {"Evasion": 1.0, "Evasion Skill": 1.0, "AGI": 0.5}, "dmg": 0.0,
                    "magical": False, "ranged": False,
                    "explain": ["Evasion ×1", "Evasion skill ×1", "AGI ×0.5"]}
-# Changing these in the game resets TP, so an evasion set keeps them unless the user picks otherwise.
+# Haste set (v0.3.3): gear Haste, in %.
+HASTE_WEIGHTS = {"stats": {}, "pct": {"haste": 1.0}, "dmg": 0.0, "magical": False, "ranged": False,
+                 "explain": ["Haste % ×1"]}
+# PDT set (v0.3.3): each % of physical damage taken (or all damage taken) removed counts 1;
+# DEF counts a little (40 DEF ≈ 2%), mostly to break ties between pieces with no PDT.
+PDT_WEIGHTS = {"stats": {"DEF": 0.05}, "pct": {"physical damage taken": -1.0, "damage taken": -1.0},
+               "dmg": 0.0, "magical": False, "ranged": False,
+               "explain": ["Physical damage taken −1% = 1", "Damage taken −1% = 1", "DEF ×0.05"]}
+STAT_SETS = {
+    "evasion": {"title": "an evasion set", "weights": EVASION_WEIGHTS},
+    "haste": {"title": "a haste set", "weights": HASTE_WEIGHTS},
+    "pdt": {"title": "a PDT (physical damage taken) set", "weights": PDT_WEIGHTS},
+}
+# Changing these in the game resets TP, so evasion, haste and PDT sets keep them unless the user picks otherwise.
 TP_SLOTS = {"main", "sub", "range"}

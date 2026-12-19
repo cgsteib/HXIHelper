@@ -115,3 +115,18 @@ def total_stats(texts: list[str]) -> dict:
              for (name, unit), value in totals.items() if value != 0]
     stats.sort(key=lambda s: (rank.get(s["name"], len(ORDER)), s["name"].startswith("Resistance"), s["name"]))
     return {"stats": stats, "conditional": conditional}
+
+
+def stat_change(new_text: str, old_text: str) -> list[dict]:
+    """What swapping one piece for another changes (v0.3.3): new minus old, ready to show."""
+    new, _ = parse_stats(new_text or "")
+    old, _ = parse_stats(old_text or "")
+    out = []
+    for key in list(new) + [k for k in old if k not in new]:
+        value = new.get(key, 0) - old.get(key, 0)
+        if value:
+            name, unit = key
+            out.append({"name": name, "unit": unit, "value": value, "text": f"{name} {value:+d}{unit}"})
+    rank = {n: i for i, n in enumerate(ORDER)}
+    out.sort(key=lambda s: (rank.get(s["name"], len(ORDER)), s["name"]))
+    return out

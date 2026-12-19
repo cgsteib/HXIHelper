@@ -264,12 +264,14 @@
           const note = picker.querySelector(".picker-note");
           note.textContent = data.note || "";
           note.hidden = !data.note;
+          candidates = data.items;
+          showCurrent(data);
           picker.querySelector(".picker-list").innerHTML = data.items.map((it) => {
             const why = [];
             if (!it.usable) why.push("not usable by this job/level");
             if (it.jobs_unknown) why.push("jobs not listed on the wiki");
             if (it.elsewhere.length) why.push("also in " + it.elsewhere.join(", "));
-            return `<li class="${it.current ? "current" : ""}">
+            return `<li class="${it.current ? "current" : ""}" data-key="${esc(it.key)}" tabindex="-1">
               <span class="pick-name">${esc(it.name)} <span class="muted small">${it.level != null ? "Lv. " + it.level + " · " : ""}${esc(it.jobs || "")}${it.qty > 1 ? " · have " + it.qty : ""}</span>
               ${why.length ? `<span class="small warn-text">${esc(why.join("; "))}</span>` : ""}</span>
               ${it.current ? '<span class="badge">equipped</span>'
@@ -278,6 +280,46 @@
           }).join("");
         });
     }
+
+    // Compare (v0.3.3): the piece in the slot now, and the one pointed at in the list.
+    const compare = document.getElementById("compare");
+    let candidates = [];
+    function pieceHtml(p, heading) {
+      const lines = (p.stats || "").split("\n").filter((l) => l.trim());
+      return `<div class="compare-head"><span class="muted small">${esc(heading)}</span>
+          <strong><a href="/equipment/item/${encodeURIComponent(p.key)}">${esc(p.name)}</a></strong>
+          ${p.level != null ? `<span class="muted small">Lv. ${p.level}</span>` : ""}</div>
+        ${p.weapon ? `<div class="small">${esc(p.weapon)}</div>` : ""}
+        ${lines.length ? `<div class="small compare-stats">${lines.map(esc).join("<br>")}</div>`
+                       : '<div class="small muted">The wiki lists no stats.</div>'}`;
+    }
+    function showCurrent(data) {
+      compare.hidden = false;
+      compare.querySelector(".compare-title").textContent = data.slot_label;
+      compare.querySelector(".compare-current").innerHTML = data.current
+        ? pieceHtml(data.current, "In the set now")
+        : `<p class="muted small">Nothing in ${esc(data.slot_label)} yet.</p>`;
+      compare.querySelector(".compare-other").hidden = true;
+      compare.querySelector(".compare-hint").hidden = !data.items.length;
+      currentKey = data.current ? data.current.key : null;
+    }
+    let currentKey = null;
+    function showOther(key) {
+      const it = candidates.find((c) => c.key === key);
+      const box = compare.querySelector(".compare-other");
+      if (!it || key === currentKey) { box.hidden = true; return; }
+      const change = it.change.length
+        ? `<div class="compare-change"><span class="muted small">${currentKey ? "Swapping in changes" : "Adds"}</span>
+             <ul class="stat-chips">${it.change.map((c) =>
+               `<li class="${c.value > 0 === !/damage taken/i.test(c.name) ? "pos" : "neg"}">${esc(c.text)}</li>`).join("")}</ul></div>`
+        : `<p class="muted small">${currentKey ? "No stat difference." : ""}</p>`;
+      box.innerHTML = pieceHtml(it, "Compare with") + change;
+      box.hidden = false;
+      compare.querySelector(".compare-hint").hidden = true;
+    }
+    const list = picker.querySelector(".picker-list");
+    list.addEventListener("mouseover", (e) => { const li = e.target.closest("li[data-key]"); if (li) showOther(li.dataset.key); });
+    list.addEventListener("focusin", (e) => { const li = e.target.closest("li[data-key]"); if (li) showOther(li.dataset.key); });
 
     gearset.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-action]");
@@ -296,6 +338,8 @@
           .then(reload).catch((err) => flash(err.message));
       } else if (action === "close-picker") {
         picker.hidden = true;
+        compare.hidden = true;
+        gearset.querySelectorAll(".gear-grid .slot-btn").forEach((b) => b.classList.remove("active"));
       } else if (action === "rename-gearset") {
         const name = prompt("New name for this gearset:", btn.dataset.name);
         if (name) api("PATCH", `/api/gearsets/${gid}`, { name }).then(reload).catch((err) => flash(err.message));
@@ -347,14 +391,16 @@
       const btn = e.target.closest("[data-action]");
       if (!btn) return;
       const action = btn.dataset.action;
-      if (action === "evasion-suggest") {
-        // Evasion set (v0.3.2): no choices to make first, straight to the suggestion.
+      if (action === "set-suggest") {
+        // Evasion (v0.3.2), Haste and PDT (v0.3.3): no choices to make first, straight to the suggestion.
         wizard.hidden = false;
         autogen.querySelector(".ws-chooser").hidden = true;
-        autogen.querySelector(".evasion-intro").hidden = false;
+        const intro = autogen.querySelector(".evasion-intro");
+        intro.hidden = false;
+        intro.querySelector(".set-what").textContent = btn.dataset.what;
         autogen.querySelector('[data-action="ws-start"]').setAttribute("aria-expanded", "false");
         btn.disabled = true;
-        api("POST", `/api/gearsets/${gid}/evasion-suggest`, {})
+        api("POST", `/api/gearsets/${gid}/set-suggest/${btn.dataset.kind}`, {})
           .then((data) => { suggestion = data; renderSuggestion(); })
           .catch((err) => flash(err.message))
           .finally(() => { btn.disabled = false; });
@@ -410,7 +456,7 @@
 
     function addsFor(slot, key) {
       const c = slot.choices.find((x) => x.key === key);
-      return c ? (c.adds.length ? c.adds.join(", ") : "nothing this weapon skill uses") : "";
+      return c ? (c.adds.length ? c.adds.join(", ") : (suggestion.kind ? "nothing that counts here" : "nothing this weapon skill uses")) : "";
     }
     function renderSuggestion() {
       result.hidden = false;

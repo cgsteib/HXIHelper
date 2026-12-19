@@ -386,3 +386,26 @@ input[type=number] { font: inherit; width: 4.2rem; padding: .2rem .3rem; border:
 .race-pick select { font: inherit; font-size: .9rem; padding: .2rem .4rem; border: 1px solid var(--line); border-radius: 6px;
   background: var(--panel); color: var(--ink); }
 .race-pick.unset select { border-color: var(--warn); color: var(--warn); }
+
+/* Gearset compare panel (v0.3.3) */
+.gearset-main { min-width: 0; }
+.compare { margin-top: .2rem; }
+.compare h2 { margin-top: 0; }
+.compare-head { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
+.compare-stats { margin: .25rem 0 .1rem; line-height: 1.45; }
+.compare-other { border-top: 1px solid var(--line); margin-top: .6rem; padding-top: .6rem; }
+.compare-change { margin-top: .4rem; }
+.stat-chips { list-style: none; margin: .2rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem; }
+.stat-chips li { font-size: .82rem; padding: .1rem .45rem; border-radius: 999px; border: 1px solid var(--line); }
+.stat-chips li.pos { color: var(--good, #1e7b34); border-color: currentColor; }
+.stat-chips li.neg { color: var(--bad, #b3261e); border-color: currentColor; }
+.picker-list li[data-key]:hover { background: var(--row-alt); }
+@media (prefers-color-scheme: dark) {
+  .stat-chips li.pos { color: #5cc77e; }
+  .stat-chips li.neg { color: #ff8a80; }
+}
+
+/* Update menu (v0.3.3) */
+#update-btn.busy { opacity: .65; cursor: default; }
+.menu-item .badge { font-weight: normal; margin-left: .3rem; vertical-align: 1px; }
+.menu-item.menu-default { border-left: 3px solid var(--accent, #2b4a7e); }

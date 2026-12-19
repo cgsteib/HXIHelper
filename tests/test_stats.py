@@ -43,3 +43,23 @@ def test_totals():
     assert [(s["name"], s["text"]) for s in t["stats"]] == [
         ("DEF", "19"), ("DEX", "+6"), ("AGI", "+3"), ("Evasion", "+17"), ("Haste", "+3%"), ("Enmity", "-7")]
     # HP 25 - 15 - 10 = 0 is left out
+
+
+def test_haste_and_pdt_scores():
+    """v0.3.3: percentage stats count for the Haste and PDT sets."""
+    from types import SimpleNamespace
+
+    from hxihelper.modules.profiles.suggest import (
+        HASTE_WEIGHTS,
+        PDT_WEIGHTS,
+        score_item,
+    )
+
+    def row(stats):
+        return SimpleNamespace(stats=stats, damage=None)
+    assert score_item(row("DEF:12 STR+3 Haste +4%"), HASTE_WEIGHTS, False) == (4.0, ["Haste +4%"])
+    assert score_item(row("Latent effect: Haste +4%"), HASTE_WEIGHTS, False)[0] == 0
+    score, adds = score_item(row("DEF: 19 Physical damage taken -4% Enmity +1"), PDT_WEIGHTS, False)
+    assert score == 4.95 and "Physical damage taken -4%" in adds
+    assert score_item(row("Damage taken -5%"), PDT_WEIGHTS, False)[0] == 5.0
+    assert score_item(row("Magic damage taken -5%"), PDT_WEIGHTS, False)[0] == 0
