@@ -18,10 +18,11 @@
 <div class="char-grid">
   {% for c in characters %}
   <a class="card tile char-tile" href="/profile/{{ c.id }}">
-    {% if c.top_job and c.top_level > 1 %}<img class="char-icon" src="/jobs/icon/{{ c.top_job }}" alt="" onerror="this.remove()">{% endif %}
+    <img class="char-icon race-badge" src="/static/races/{{ c.badge }}.svg?v={{ version }}" width="72" height="72"
+         alt="{{ c.race_label or 'Race not set' }}">
     <span class="char-name">{{ c.name }}</span>
     <span class="small{% if not c.race_label %} muted{% endif %}">{{ c.race_label or 'Race not set' }}</span>
-    <span class="muted small">{{ c.jobs }} job{{ '' if c.jobs == 1 else 's' }}{% if c.top_level and c.top_level > 1 %} · highest {{ c.top_job }} {{ c.top_level }}{% endif %}</span>
+    <span class="muted small">{{ c.jobs }} job{{ '' if c.jobs == 1 else 's' }}{% if c.at_75 %} · {{ c.at_75 }} at 75{% elif c.top_level and c.top_level > 1 %} · highest {{ c.top_job }} {{ c.top_level }}{% endif %}</span>
     <span class="muted small">{{ c.gear_count }} piece{{ '' if c.gear_count == 1 else 's' }} of gear · {{ c.gearsets }} gearset{{ '' if c.gearsets == 1 else 's' }}</span>
   </a>
   {% endfor %}

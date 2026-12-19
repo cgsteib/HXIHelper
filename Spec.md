@@ -524,6 +524,16 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
   has: Hume, Elvaan or Tarutaru (male or female), Mithra (female only) and Galka (male only). It's
   shown on the character's tile and in a list in the character's header, which saves as soon as
   it's changed. Characters made before v0.3.1 show "Race not set" until the user picks one.
+  - *(v0.3.4)* Each tile shows a **race badge** for the character's race and sex, in place of
+    the picture of its highest job: a shield in the race's colour (Hume blue, Elvaan green,
+    Tarutaru orange, Mithra purple, Galka red-brown) with the race's initial and a ♂ or ♀ mark.
+    A character with no race set shows a grey "?" shield. The badges are original drawings
+    (not the game's art), 120 × 120 SVGs in `web/static/races/` named `<Race>-<Sex>.svg` and
+    `unknown.svg`.
+  - *(v0.3.4)* Under the race, the tile's job line gives the number of jobs, then how many are
+    at level 75 ("6 jobs · 3 at 75"). With none at 75 it names the highest job and its level
+    instead ("6 jobs · highest WAR 37"). With every job at level 1 it gives the number of jobs
+    alone.
 - **Jobs:** a new character starts with the six beginner jobs (WAR, MNK, WHM, BLM, RDM, THF) at
   level 1. Any other job can be added with its level, and any job can be removed (with its job
   merits and gearsets, after asking). Valid levels are **1–75**.
@@ -712,7 +722,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
-| 2026-12-19 | v0.3.4: Import and Update › From HXIHelper Resources accept the plain `wiki.db` taken out of an export's .zip (still checked for the `hxi_export` table), as the owner hosts it on Google Drive next to the `timestamp` file | Owner request (fix as the next patch version) |
+| 2026-12-19 | v0.3.4: race badges (original drawings, one per race and sex) replace the job picture on the Profile tab's character tiles, and each tile says how many jobs are at 75 (or the highest job, when none is). Import and Update › From HXIHelper Resources accept the plain `wiki.db` taken out of an export's .zip (still checked for the `hxi_export` table), as the owner hosts it on Google Drive next to the `timestamp` file | Owner request (fix as the next patch version; badges added to the same version, before its release) |
 | 2026-12-18 | v0.3.3: Update offers HXIHelper Resources (default: a published export on Google Drive, downloaded only when its timestamp is newer than this copy's data) or the wiki; gearset page drops the Pieces table and gains a Compare panel (piece in the slot, and the one pointed at in the list, with the stat changes); gear lists A-Z in the gearset picker and the profile's gear tabs; Haste and PDT suggestion buttons | Owner request (next patch version). "Last update" taken as the date of the data now loaded, whichever source it came from |
 | 2026-12-18 | v0.3.2: the export is a .zip with `wiki.db` and a `timestamp` file (a browser download is one file, so the timestamp goes inside it; old .hxidata exports still import); an Evasion button for gearset suggestions, keeping the weapon slots by default since changing them resets TP | Owner request (next patch version) |
 | 2026-12-18 | v0.3.1: fixes the Windows installer build (the crawl delay is re-checked after waiting; the timing test allows for the Windows clock); tests run on Linux and Windows on every push; characters have a race and sex, chosen when created and changeable on the profile | Owner's choices (v0.3.1 rather than re-using v0.3.0) |

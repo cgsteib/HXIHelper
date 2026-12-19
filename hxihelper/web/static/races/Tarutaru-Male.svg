@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="hxi-tarutaru-male" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0a03c"/><stop offset="1" stop-color="#9a5a12"/></linearGradient>
+  </defs>
+  <path d="M60 6 L104 20 V58 C104 84 86 102 60 114 C34 102 16 84 16 58 V20 Z" fill="url(#hxi-tarutaru-male)" stroke="#f3e6c4" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M60 14 L96 25.5 V58 C96 79 81.5 94.5 60 105 C38.5 94.5 24 79 24 58 V25.5 Z" fill="none" stroke="#ffffff" stroke-opacity=".28" stroke-width="2"/>
+  <text x="60" y="70" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="50" font-weight="700" fill="#fffaf0">T</text>
+  <circle cx="92" cy="96" r="17" fill="#f3e6c4" stroke="#9a5a12" stroke-width="3"/>
+  <text x="92" y="104" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI Symbol', sans-serif" font-size="24" font-weight="700" fill="#9a5a12">♂</text>
+</svg>

@@ -333,6 +333,9 @@ class ProfilesModule(Module):
         characters = await asyncio.to_thread(self.store.characters)
         for c in characters:
             c["race_label"] = race_label(c.get("race"), c.get("sex"))
+            # Race badge (v0.3.4): static/races/<Race>-<Sex>.svg, or "unknown" when not set.
+            rid = race_id(c["race"], c["sex"]) if c.get("race") and c.get("sex") else ""
+            c["badge"] = rid if rid in RACE_IDS else "unknown"
         races = [{"id": race_id(r, x), "label": race_label(r, x)} for r, x in RACES]
         return await render(request, "profiles/index.html", {"characters": characters, "races": races},
                             note_key="profile-list:all", note_title="Profiles", page_title="Profile")

@@ -43,7 +43,22 @@ def test_profiles(tmp_path):
                                       headers=H)).status == 400
             r = await client.post("/api/profiles", json={"name": "Aldo", "race": "Hume-Male"}, headers=H)
             cid = (await r.json())["id"]
-            assert "Hume (male)" in await (await client.get("/profile")).text()
+            text = await (await client.get("/profile")).text()
+            assert "Hume (male)" in text
+            # The race badge on the character's tile (v0.3.4), served from static/races/.
+            assert 'src="/static/races/Hume-Male.svg' in text and "/jobs/icon/" not in text
+            # The tile's job line (v0.3.4): the highest job while none is at 75, then how many are.
+            tia = (await (await client.post("/api/profiles", json={"name": "Tia", "race": "Tarutaru-Female"},
+                                            headers=H)).json())["id"]
+            for abbr, lvl, expect in (("WAR", 37, "6 jobs · highest WAR 37"), ("MNK", 75, "6 jobs · 1 at 75"),
+                                      ("THF", 75, "6 jobs · 2 at 75")):
+                assert (await client.put(f"/api/profiles/{tia}/jobs/{abbr}", json={"level": lvl},
+                                         headers=H)).status == 200
+                tile = await (await client.get("/profile")).text()
+                assert expect in tile and ("highest" in tile) == (lvl < 75), expect
+            assert (await client.delete(f"/api/profiles/{tia}", headers=H)).status == 200
+            r = await client.get("/static/races/Hume-Male.svg")
+            assert r.status == 200 and "<svg" in await r.text()
             r = await client.patch(f"/api/profiles/{cid}", json={"race": "Elvaan-Female"}, headers=H)
             assert r.status == 200
             text = await (await client.get(f"/profile/{cid}")).text()
@@ -185,3 +200,17 @@ def test_characters_from_before_race_get_the_columns(tmp_path):
     old = store.get(1)
     assert old["name"] == "Old" and old["race"] is None and old["sex"] is None
     assert store.set_race(1, "Galka", "Male") and store.get(1)["race"] == "Galka"
+
+
+def test_every_race_has_a_badge():
+    """v0.3.4: one badge per race and sex, plus one for a character whose race isn't set."""
+    from pathlib import Path
+
+    from hxihelper.modules.profiles import RACE_IDS
+
+    races = Path(__file__).resolve().parent.parent / "hxihelper" / "web" / "static" / "races"
+    for name in [*RACE_IDS, "unknown"]:
+        svg = (races / f"{name}.svg").read_text()
+        assert svg.startswith("<svg") and 'width="120"' in svg
+    ids = [(races / f"{n}.svg").read_text().split('id="')[1].split('"')[0] for n in [*RACE_IDS, "unknown"]]
+    assert len(set(ids)) == len(ids)          # several badges on one page never share a colour

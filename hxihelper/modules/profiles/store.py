@@ -66,6 +66,7 @@ class ProfilesStore:
                 SELECT c.id, c.name, c.updated_at, c.race, c.sex,
                        (SELECT COUNT(*) FROM character_jobs j WHERE j.char_id = c.id) AS jobs,
                        (SELECT MAX(level) FROM character_jobs j WHERE j.char_id = c.id) AS top_level,
+                       (SELECT COUNT(*) FROM character_jobs j WHERE j.char_id = c.id AND j.level >= 75) AS at_75,
                        (SELECT abbr FROM character_jobs j WHERE j.char_id = c.id
                         ORDER BY level DESC, abbr LIMIT 1) AS top_job,
                        (SELECT COUNT(*) FROM gearsets g WHERE g.char_id = c.id) AS gearsets,
