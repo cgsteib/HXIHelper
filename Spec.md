@@ -88,7 +88,8 @@ flag, and sortable tables.
     Drive files: `timestamp` and the export .zip. HXIHelper first downloads `timestamp`
     (file id `1vbM_sJ3-jnB3gnJJ_0AqP0GuL7y9fy4H`) and compares it with the date of the data it
     has. Only if Resources is newer does it download the .zip (file id
-    `1O4E0hfFDPl_IZaZEA4tbl1HDa6S94yuQ`) and load it exactly like **Import wiki data**: all wiki
+    `1O4E0hfFDPl_IZaZEA4tbl1HDa6S94yuQ`; either the export .zip or the `wiki.db` taken out of
+    it) and load it exactly like **Import wiki data**: all wiki
     data is replaced, the user's own data is untouched, and downloads in progress stop.
     - "The date of the data it has" is when the last update of any kind was made: the
       timestamp of the last Resources update or imported export, or the time the last wiki
@@ -130,6 +131,9 @@ flag, and sortable tables.
     (one line, e.g. `2026-12-18T23:05:12+00:00`). The user's own data (characters, notes,
     out-of-era choices, settings) is never included. (v0.3.0 and v0.3.1 exported a
     gzip-compressed `.hxidata` file with the database alone; Import still accepts those.)
+    *(v0.3.4)* Import also accepts the `wiki.db` taken out of an export's .zip. It's
+    recognised as an export by the `hxi_export` table inside it, so any other database is
+    still refused.
   - **Import wiki data…** loads such a file in place of this copy's wiki data. It asks first, then
     stops any download in progress and replaces the wiki tables in one step. A failed import
     changes nothing. The user's own data is untouched.
@@ -155,7 +159,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.3.3 (the owner asked for Update from HXIHelper Resources, the gearset compare panel, alphabetical gear lists, and Haste and PDT suggestions as the next patch version). The version number changes only when the owner
+- **Versioning:** the app is at version 0.3.4 (a fix the owner asked to release as the next patch version). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -708,6 +712,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-19 | v0.3.4: Import and Update › From HXIHelper Resources accept the plain `wiki.db` taken out of an export's .zip (still checked for the `hxi_export` table), as the owner hosts it on Google Drive next to the `timestamp` file | Owner request (fix as the next patch version) |
 | 2026-12-18 | v0.3.3: Update offers HXIHelper Resources (default: a published export on Google Drive, downloaded only when its timestamp is newer than this copy's data) or the wiki; gearset page drops the Pieces table and gains a Compare panel (piece in the slot, and the one pointed at in the list, with the stat changes); gear lists A-Z in the gearset picker and the profile's gear tabs; Haste and PDT suggestion buttons | Owner request (next patch version). "Last update" taken as the date of the data now loaded, whichever source it came from |
 | 2026-12-18 | v0.3.2: the export is a .zip with `wiki.db` and a `timestamp` file (a browser download is one file, so the timestamp goes inside it; old .hxidata exports still import); an Evasion button for gearset suggestions, keeping the weapon slots by default since changing them resets TP | Owner request (next patch version) |
 | 2026-12-18 | v0.3.1: fixes the Windows installer build (the crawl delay is re-checked after waiting; the timing test allows for the Windows clock); tests run on Linux and Windows on every push; characters have a race and sex, chosen when created and changeable on the profile | Owner's choices (v0.3.1 rather than re-using v0.3.0) |

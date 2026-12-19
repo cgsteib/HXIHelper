@@ -19,6 +19,7 @@ import asyncio
 import gzip
 import io
 import logging
+import shutil
 import sqlite3
 import tempfile
 import zipfile
@@ -81,11 +82,24 @@ def make_export(wiki_path: Path, work_dir: Path) -> bytes:
 def unpack(upload: Path, work_dir: Path) -> Path:
     """Decompress an uploaded export and check it is one. Returns the database path."""
     out = work_dir / "import.db"
-    if zipfile.is_zipfile(upload):
+    with open(upload, "rb") as f:
+        head = f.read(16)
+    if head == SQLITE_MAGIC:
+        _copy_db(upload, out)                    # wiki.db taken out of an export's .zip (v0.3.4)
+    elif zipfile.is_zipfile(upload):
         _unzip_db(upload, out)
     else:
         _gunzip_db(upload, out)                  # an export from v0.3.0 or v0.3.1
     return _check(out)
+
+
+SQLITE_MAGIC = b"SQLite format 3\x00"
+
+
+def _copy_db(upload: Path, out: Path) -> None:
+    if upload.stat().st_size > MAX_UNPACKED:
+        raise ImportError_("That file is far too large to be an HXIHelper export.")
+    shutil.copyfile(upload, out)
 
 
 def _unzip_db(upload: Path, out: Path) -> None:

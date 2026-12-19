@@ -1,6 +1,8 @@
 """Update › From HXIHelper Resources (spec §4, v0.3.3), against a stand-in for Google Drive."""
 
 import asyncio
+import io
+import zipfile
 
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
@@ -85,7 +87,10 @@ def test_update_from_resources(tmp_path, monkeypatch):
             assert (await wait_job(a_ctx, "update")).state == "done"
             await wait_job(a_ctx, "equipment-details")
             await wait_job(a_ctx, "jobs-details")
-            drive.data = await (await a.get("/api/wiki-data/export")).read()
+            export = await (await a.get("/api/wiki-data/export")).read()
+            # As the owner hosts it: wiki.db taken out of the .zip (the timestamp is its own file).
+            with zipfile.ZipFile(io.BytesIO(export)) as z:
+                drive.data = z.read("wiki.db")
 
             home = await (await b.get("/")).text()
             assert 'data-source="resources"' in home and 'data-source="wiki"' in home
@@ -105,7 +110,7 @@ def test_update_from_resources(tmp_path, monkeypatch):
             assert "Bea" in await (await b.get(f"/profile/{cid}")).text()
             stamp = await b_ctx.wiki_db.run(lambda con: get_meta(con, "data_timestamp"))
             assert stamp.startswith("2030-01-01")
-            assert not (b_ctx.paths.data_dir / "tmp" / "resources.zip").exists()
+            assert not (b_ctx.paths.data_dir / "tmp" / "resources.download").exists()
 
             # Same timestamp again: only the timestamp file is read.
             drive.hits.clear()

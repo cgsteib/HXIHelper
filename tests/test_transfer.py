@@ -3,6 +3,7 @@
 import asyncio
 import gzip
 import io
+import sqlite3
 import zipfile
 from datetime import datetime
 
@@ -62,6 +63,7 @@ def test_export_then_import_into_an_empty_copy(tmp_path):
                 stamp = z.read("timestamp").decode().strip()
                 assert z.read("wiki.db")[:16] == b"SQLite format 3\x00"
                 old_format = gzip.compress(z.read("wiki.db"))  # what v0.3.0 / v0.3.1 exported
+                plain_db = z.read("wiki.db")                   # taken out of the .zip (v0.3.4)
             assert datetime.fromisoformat(stamp).tzinfo is not None
 
             # Copy B has no wiki data, but its user already has a character.
@@ -77,6 +79,17 @@ def test_export_then_import_into_an_empty_copy(tmp_path):
             # Not an export: refused, nothing changed.
             r = await upload(b"hello")
             assert r.status == 400 and "isn't an HXIHelper export" in await r.text()
+            # A database that isn't an export (e.g. user.db) is refused too.
+            other = tmp_path / "other.db"
+            con = sqlite3.connect(other)
+            con.execute("CREATE TABLE t(x)")
+            con.commit()
+            con.close()
+            r = await upload(other.read_bytes(), name="wiki.db")
+            assert r.status == 400 and "isn't an HXIHelper export" in await r.text()
+            # wiki.db taken out of an export's .zip is accepted (v0.3.4).
+            r = await upload(plain_db, name="wiki.db")
+            assert r.status == 200, await r.text()
             r = await upload(gzip.compress(b"not a database"))
             assert r.status == 400
             assert (await upload(data, headers={})).status == 403        # the usual write protection

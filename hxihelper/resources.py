@@ -126,7 +126,7 @@ async def run_resources_update(ctx, job, timeout: float = 600) -> str:
     current = await asyncio.to_thread(ctx.wiki_db.call, data_timestamp)
     work = ctx.paths.data_dir / "tmp"
     work.mkdir(parents=True, exist_ok=True)
-    dest = work / "resources.zip"
+    dest = work / "resources.download"
     try:
         async with aiohttp.ClientSession(headers={"User-Agent": USER_AGENT},
                                          timeout=aiohttp.ClientTimeout(total=timeout, sock_read=60)) as session:
