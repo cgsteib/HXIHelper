@@ -1,6 +1,6 @@
 """HXIHelper - a local companion app for HorizonXI players."""
 
-__version__ = "0.3.6"
+__version__ = "0.4.0"
 
 APP_NAME = "HXIHelper"
 WIKI_BASE = "https://horizonffxi.wiki"

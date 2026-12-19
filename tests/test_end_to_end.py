@@ -28,6 +28,12 @@ PAGES = {
     "/Conqueror": "equipment/Conqueror.html",
     # Not in any category table: added by pasting its wiki address (v0.2.3)
     "/Novia_Earring": "equipment/Novia_Earring.html",
+    # Areas (spec §5.6, v0.4.0)
+    "/Category:Areas": "areas/Category_Areas.html",
+    "/Category:Ronfaure": "areas/Category_Ronfaure.html",
+    "/East_Ronfaure": "areas/East_Ronfaure.html",
+    "/West_Ronfaure": "areas/West_Ronfaure.html",
+    "/Qu'Bia_Arena": "areas/Qu_Bia_Arena.html",
     # Jobs (spec §5.4)
     "/Category:Jobs": "jobs/Category_Jobs.html",
     "/Warrior": "jobs/Warrior.html",

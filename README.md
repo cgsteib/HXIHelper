@@ -26,6 +26,8 @@ What it does so far:
 - **Jobs:** a grid of every job with its picture from the wiki. For every job, its abilities, traits and spells (with level, MP, casting time and element),
   weapons ordered by skill rank (each a collapsible panel with a link to the weapons it can use and that type's weapon skills), the full
   skill-cap table, merits with their point costs, and pet commands for Summoner, Beastmaster and Puppetmaster.
+- **Areas:** every region, nation and zone, as the wiki groups them: each region's outpost, and for each zone
+  its type, connections (with map grid squares), maps, hobbies, requirements and more.
 - **Missing items:** the wiki's tables leave a few items out. Paste an item's wiki page address
   into **Missing an item?** (on Weapons / Armor, or in a character's gear search) to add it.
 - **Profile:** your characters, with their race and sex, each job's level, general and job merits, the gear they own,
@@ -88,7 +90,7 @@ HXIHelper only listens on `127.0.0.1`, so other devices can't reach it. Its only
 downloading data (from HXIHelper Resources on Google Drive, or from the wiki if you use Data tools), plus a
 once-a-day check of this repository's Releases page so it can tell you about a new version. It never
 installs updates by itself. **✉ Feedback** opens a Google Form in your browser; HXIHelper sends nothing
-itself.
+itself. Zone maps on the Areas tab are shown straight from the wiki when you open a zone.
 
 For whoever maintains HXIHelper Resources: the diamond at the right end of the footer opens **Data tools**,
 with **Export wiki data** and **Update from the wiki** (slow, one page every 10 seconds, as the wiki asks).

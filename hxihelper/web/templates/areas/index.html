@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Areas</h1>
+{% if sections %}
+<p class="muted">{{ zones }} zones in {{ regions }} regions, plus the nations' cities and other areas, as the wiki
+  groups them. Open a zone for its connections, maps and details{% if status.pending %}
+  ({{ "{:,}".format(status.detailed) }} of {{ "{:,}".format(status.pages) }} zone and region pages downloaded so far;
+  the rest arrive in the background, and opening a zone fetches it first){% endif %}.</p>
+<div class="filter-bar">
+  <input type="search" id="area-filter" placeholder="Find a zone or region…" aria-label="Find a zone or region"
+         autocomplete="off">
+</div>
+{% for s in sections %}
+<h2 class="area-section">{{ s.name }}</h2>
+{% for k in s.kinds %}
+{% if s.kinds|length > 1 %}<h3 class="muted area-kind">{{ k.label }}</h3>{% endif %}
+<div class="area-grid">
+  {% for g in k.groups %}
+  <section class="card area-group" data-search="{{ g.name|lower }} {% for z in g.zones %}{{ z.name|lower }} {% endfor %}">
+    <h3><a href="/areas/region/{{ g.name|urlq }}">{{ g.name }}</a></h3>
+    {% if g.outpost_zone %}<p class="small muted area-outpost">Outpost: {{ g.outpost_zone }}{% if g.outpost_grid %} ({{ g.outpost_grid }}){% endif %}</p>{% endif %}
+    <ul class="area-zones">
+      {% for z in g.zones %}
+      <li data-search="{{ z.name|lower }}"><a href="/areas/zone/{{ z.title|urlq }}">{{ z.name }}</a>
+        {% if z.type %}<span class="muted small">{{ z.type }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endfor %}
+<p class="muted" id="area-none" hidden>No zone or region matches.</p>
+{% else %}
+<div class="card"><p>No areas yet. Click <strong>⟳ Update</strong> to get the data.</p></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const box = document.getElementById("area-filter");
+  if (!box) return;
+  box.addEventListener("input", () => {
+    const q = box.value.trim().toLowerCase();
+    let any = false;
+    document.querySelectorAll(".area-group").forEach((g) => {
+      const groupHit = !q || (g.querySelector("h3").textContent.toLowerCase().includes(q));
+      let zoneHit = false;
+      g.querySelectorAll("li[data-search]").forEach((li) => {
+        const hit = !q || groupHit || li.dataset.search.includes(q);
+        li.hidden = !hit;
+        zoneHit = zoneHit || (q && li.dataset.search.includes(q));
+      });
+      g.hidden = !(groupHit || zoneHit);
+      any = any || !g.hidden;
+    });
+    document.querySelectorAll(".area-section, .area-kind, .area-grid").forEach((el) => { el.hidden = false; });
+    document.querySelectorAll(".area-grid").forEach((grid) => {
+      const visible = [...grid.children].some((c) => !c.hidden);
+      grid.hidden = !visible;
+      const kind = grid.previousElementSibling;
+      if (kind && kind.classList.contains("area-kind")) kind.hidden = !visible;
+    });
+    document.querySelectorAll(".area-section").forEach((h) => {
+      let el = h.nextElementSibling, visible = false;
+      while (el && !el.classList.contains("area-section") && el.id !== "area-none") {
+        if (el.classList.contains("area-grid") && !el.hidden) visible = true;
+        el = el.nextElementSibling;
+      }
+      h.hidden = !visible;
+    });
+    document.getElementById("area-none").hidden = any;
+  });
+})();
+</script>
+{% endblock %}

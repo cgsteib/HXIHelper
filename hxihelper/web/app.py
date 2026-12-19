@@ -13,6 +13,7 @@ from ..config import AppPaths, Settings
 from ..context import AppContext
 from ..db import USER_SCHEMA, WIKI_CORE_SCHEMA, Database, get_meta
 from ..jobs import JobManager
+from ..modules.areas.module import AreasModule
 from ..modules.crafting.module import CraftingModule
 from ..modules.equipment.module import EquipmentModule
 from ..modules.fishing.module import FishingModule
@@ -29,7 +30,7 @@ UPDATE_TASK_KEY = web.AppKey("update_task", asyncio.Task)
 
 log = logging.getLogger(__name__)
 
-MODULES = [CraftingModule, FishingModule, EquipmentModule, JobsModule, ProfilesModule]
+MODULES = [CraftingModule, FishingModule, EquipmentModule, JobsModule, AreasModule, ProfilesModule]
 
 
 def build_context(paths: AppPaths, settings: Settings, wiki_base: str = WIKI_BASE,

@@ -104,13 +104,17 @@ def test_backoff_then_unavailable():
             return web.Response(status=503)
 
         runner, base = await _server(handler)
-        client = WikiClient(base, "HXIHelper/test", min_delay=0.02, max_attempts=3)
+        client = WikiClient(base, "HXIHelper/test", min_delay=0.1, max_attempts=3)
         try:
             with pytest.raises(WikiUnavailable):
                 await client.get("/Page")
             assert len(calls) == 3
             gaps = [b - a for a, b in zip(calls, calls[1:])]
-            assert gaps[1] > gaps[0] * 1.5  # the wait doubles
+            # The wait doubles: 0.2 s, then 0.4 s. Each gap also includes the request itself (about 20 ms on
+            # GitHub's Windows machines), so compare each with its own minimum, not with each other.
+            tick = time.get_clock_info("monotonic").resolution
+            assert gaps[0] >= 0.2 - tick and gaps[1] >= 0.4 - tick, gaps
+            assert gaps[1] > gaps[0] + 0.1, gaps
         finally:
             await client.close()
             await runner.cleanup()

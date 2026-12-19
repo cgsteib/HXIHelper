@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="crumbs"><a href="/areas">Areas</a>{% for g in zone.groups %} › <a href="/areas/region/{{ g.name|urlq }}">{{ g.name }}</a>{% endfor %}</p>
+<h1>{{ zone.name }}</h1>
+<p class="subtitle">
+  {% if zone.type %}<span class="badge">{{ zone.type }}</span>{% endif %}
+  {% if zone.expansion %}<span class="badge">{{ zone.expansion }}</span>{% endif %}
+  {% for o in zone.outposts %}<span class="badge">{{ o.region }} outpost{% if o.grid %} ({{ o.grid }}){% endif %}</span>{% endfor %}
+</p>
+
+{% if not zone.downloaded %}
+<div class="card waiting" data-poll-url="/api/areas/zone/{{ zone.title|urlq }}/status">
+  <p><strong>This zone's details are still downloading.</strong> It's been moved to the front of the queue (one
+    page every {{ delay }} seconds), and this page refreshes when it's done.</p>
+</div>
+{% elif zone.missing %}
+<div class="card"><p class="muted">The wiki has no page for this zone yet.</p></div>
+{% else %}
+
+{% if zone.description %}<section class="card"><p>{{ zone.description }}</p></section>{% endif %}
+
+<div class="zone-layout">
+  <section class="card">
+    <h2>Connections</h2>
+    {% if zone.connections %}
+    <table class="data compact">
+      <thead><tr><th>To</th><th>From grid square</th></tr></thead>
+      <tbody>
+      {% for c in zone.connections %}
+        <tr><td>{% if c.known %}<a href="/areas/zone/{{ c.title|urlq }}">{{ c.name }}</a>{% else %}<a href="https://horizonffxi.wiki/{{ c.title|urlq }}" target="_blank" rel="noopener">{{ c.name }} ↗</a>{% endif %}</td>
+          <td>{{ c.grids|join(', ') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">The wiki lists no connections.</p>{% endif %}
+    {% if zone.connected_from %}
+    <p class="small muted">Also reached from: {% for b in zone.connected_from %}<a href="/areas/zone/{{ b.title|urlq }}">{{ b.name }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Zone information</h2>
+    <table class="data compact kv">
+      <tbody>
+        <tr><th>Region</th><td>{% if zone.region_group %}<a href="/areas/region/{{ zone.region_group.name|urlq }}">{{ zone.region_group.name }}</a>{% else %}{{ zone.region or '—' }}{% endif %}</td></tr>
+        <tr><th>Type</th><td>{{ zone.type or '—' }}</td></tr>
+        <tr><th>Expansion</th><td>{{ zone.expansion or '—' }}</td></tr>
+        <tr><th>Map acquisition</th><td>{{ zone.map_acquisition or '—' }}</td></tr>
+        <tr><th>Requirements</th><td>{{ zone.requirements or 'None' }}</td></tr>
+        <tr><th>Restrictions</th><td>{{ zone.restrictions or 'None' }}</td></tr>
+        <tr><th>Hobbies</th><td>{{ zone.hobbies|join(', ') or 'None' }}</td></tr>
+        <tr><th>Also</th><td>{{ zone.misc|join(', ') or '—' }}</td></tr>
+        <tr><th>Weather</th><td>{{ zone.weather or '—' }}</td></tr>
+        <tr><th>Music</th><td>{{ zone.music or '—' }}</td></tr>
+        {% if zone.notes %}<tr><th>Notes</th><td>{{ zone.notes }}</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section class="card" id="maps">
+  <h2>Maps{% if zone.maps %} <span class="muted small">({{ zone.maps|length }})</span>{% endif %}</h2>
+  {% if zone.maps %}
+  <p class="small muted">Shown from the wiki when you open this page. Click a map for full size.</p>
+  <div class="zone-maps">
+    {% for m in zone.maps %}
+    <figure class="zone-map">
+      <a href="{{ m.src }}" target="_blank" rel="noopener"><img src="{{ m.src }}" alt="{{ zone.name }}, map {{ loop.index }}" loading="lazy"></a>
+      <figcaption class="small muted">Map {{ loop.index }}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">This zone has no map.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<p class="small muted"><a href="https://horizonffxi.wiki/{{ zone.title|urlq }}" target="_blank" rel="noopener">{{ zone.name }} on the wiki ↗</a>
+  {% if zone.fetched_at %} · downloaded {{ zone.fetched_at[:10] }}{% endif %}</p>
+{% endblock %}

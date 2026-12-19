@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="crumbs"><a href="/areas">Areas</a> › {{ group.section }}</p>
+<h1>{{ group.name }}</h1>
+<p class="subtitle"><span class="badge">{{ kind_label }}</span>
+  <span class="badge">{{ group.zones|length }} zone{{ '' if group.zones|length == 1 else 's' }}</span></p>
+
+{% if detail.description %}
+<section class="card"><p>{{ detail.description|nl2br }}</p></section>
+{% endif %}
+
+{% if group.kind == 'region' %}
+<section class="card">
+  <h2>Outpost</h2>
+  {% if detail.outpost_zone %}
+  <p>{% if detail.outpost_title %}<a href="/areas/zone/{{ detail.outpost_title|urlq }}">{{ detail.outpost_zone }}</a>{% else %}{{ detail.outpost_zone }}{% endif %}{% if detail.outpost_grid %}, at <strong>{{ detail.outpost_grid }}</strong>{% endif %}</p>
+  {% elif detail %}
+  <p class="muted">{{ detail.outpost_text or "This region has no outpost." }}</p>
+  {% else %}
+  <p class="muted">Not downloaded yet: the region's wiki page arrives in the background after its zones.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Zones</h2>
+  <table class="data compact client-sort">
+    <thead><tr><th>Zone</th><th>Type</th><th class="c">Maps</th></tr></thead>
+    <tbody>
+    {% for z in group.zones %}
+      <tr><td><a href="/areas/zone/{{ z.title|urlq }}">{{ z.name }}</a>
+          {% if detail.outpost_title == z.title %} <span class="badge">Outpost</span>{% endif %}</td>
+        <td>{{ z.type if z.downloaded else '' }}{% if not z.downloaded %}<span class="muted small">downloading…</span>{% endif %}</td>
+        <td class="c">{{ z.maps if z.downloaded and z.type else '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<p class="small muted">{% if group.title %}<a href="https://horizonffxi.wiki/{{ group.title|urlq }}" target="_blank" rel="noopener">{{ group.name }} on the wiki ↗</a>{% endif %}</p>
+{% endblock %}

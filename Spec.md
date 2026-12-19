@@ -170,7 +170,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.3.6 (the owner asked for the footer icons, the hidden Data tools dialog and a Resources-only Update as the next patch version). The version number changes only when the owner
+- **Versioning:** the app is at version 0.4.0 (the owner asked for the Areas tab as the next minor version). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -702,6 +702,53 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
   Update, so it costs no extra requests.
 - Removing gear from a character leaves it in gearsets, flagged as no longer owned.
 
+### 5.6 Areas (v0.4.0)
+
+The first step towards bringing game information together in one place: the world's regions and
+their zones, from the HorizonXI wiki.
+
+**Data source**
+- **`Category:Areas`** (downloaded with each Update from the wiki, one page): the zone lists under its
+  "The Middle Lands", "The Aradjiah Continent" and "Other Areas" headings. Each `<h3>` heading is a
+  group (a region such as Ronfaure, a nation such as "The Republic of Bastok", or another group
+  such as Promyvion or Airships), and the zone links below it, up to the next heading, are its zones.
+  - Blocks the wiki hides on HorizonXI (classes `wotg` and `soa`: Shadowreign and Adoulin) are
+    skipped; the Aht Urhgan block (`toau`) is shown on the wiki, so it's included.
+  - Kinds: under "Other Areas" → other; a heading starting "The " or ending "Cities" → nation or
+    cities; anything else → region.
+  - A region's own page is its category (`Category:Ronfaure`), from the page's subcategory list;
+    otherwise the page the heading links to.
+  - A zone can be listed in more than one group (Kazham under Outland Cities and Elshimo Lowlands).
+- **Each zone's page** (in the background after an Update, like item and job details; about 200
+  pages): the description, the **Connections** box (each connected zone with the map grid squares
+  where it's reached), and the **Zone Information** table: type (Outdoor, Dungeon, City,
+  Battlefield…), maps, map acquisition, miscellaneous (mounts, tractor…), hobbies (fishing, logging,
+  digging…), weather, region, expansion, requirements, restrictions, background music and notes.
+  - **Maps**: one thumbnail per map in the Maps row; the full-size image's address is worked out
+    from the thumbnail's (`/w/images/thumb/e/ec/X.png/20px-X.png` → `/w/images/e/ec/X.png`). "No Map"
+    means none.
+- **Each region's page** (in the background, after the zones): its description and its
+  **Outpost** section ("The outpost of this region is located in West Ronfaure at G-9."): the zone
+  and the grid square. Regions without that section have no outpost.
+- Zone and region pages are downloaded again only when the sitemap says they changed. Opening a
+  zone that isn't downloaded yet fetches it next (ahead of the background download).
+- Tables in `wiki.db`: `area_groups`, `area_group_zones`, `area_details` (one row per zone or region
+  page). They're included in Export wiki data, so HXIHelper Resources carries them.
+
+**Pages**
+- **Areas** (`/areas`): the sections in the wiki's order, each with its groups as cards (nations and
+  cities, then regions, then other areas), each card listing its zones with their type and the
+  region's outpost. A **Find a zone or region** box filters as you type.
+- **A region** (`/areas/region/<name>`): its description, its outpost (zone and grid square), and
+  a table of its zones (type, number of maps; the outpost zone marked).
+- **A zone** (`/areas/zone/<page title>`): type, expansion and outpost badges; the description;
+  **Connections** (a link to each connected zone in the app, or to the wiki for zones not in the
+  lists, with the grid squares), plus "Also reached from" for zones that connect here but aren't in
+  this zone's own list; **Zone information**; and **Maps**, shown at up to 380 px, each opening
+  full size in a new tab. Maps are shown from the wiki when the page is opened (not stored in
+  HXIHelper), so they need an internet connection. Zones without maps say so.
+- Notes can be kept on the Areas page, each region and each zone, like other pages.
+
 ## 6. Non-functional requirements
 
 - **Respecting the wiki:** downloading is deliberately slow, so HXIHelper never causes problems
@@ -755,6 +802,7 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-19 | v0.4.0: Areas tab: regions (with outposts), nations and other groups, zones with connections, zone information and maps, from Category:Areas and each zone's and region's page | Owner request (next minor version). Maps are shown from the wiki rather than stored, to keep the data file small; Shadowreign and Adoulin zones skipped because the wiki hides them |
 | 2026-12-19 | v0.3.6: the app's diamond icon on each side of the footer line; the right-hand one is a hidden button opening a Data tools dialog with Export wiki data and Update from the wiki; ⟳ Update now only updates from HXIHelper Resources; Import wiki data removed (version, wiki link, runs only on this computer) | Owner request (next patch version) |
 | 2026-12-19 | v0.3.5: ✉ Feedback button opening the owner's Google Form (email, bug or use case, description, version pre-filled); answers are appended to the linked HXIHelper Feedback spreadsheet | Owner request (next patch version); the version question was added so bug reports say which version they're about |
 | 2026-12-19 | v0.3.4: race badges (original drawings, one per race and sex) replace the job picture on the Profile tab's character tiles, and each tile says how many jobs are at 75 (or the highest job, when none is). Import and Update › From HXIHelper Resources accept the plain `wiki.db` taken out of an export's .zip (still checked for the `hxi_export` table), as the owner hosts it on Google Drive next to the `timestamp` file | Owner request (fix as the next patch version; badges added to the same version, before its release) |
