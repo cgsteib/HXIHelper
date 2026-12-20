@@ -13,7 +13,7 @@ from hxihelper.db import get_meta
 from hxihelper.refresh import start_update
 from hxihelper.web.app import build_context, create_app
 
-from .test_end_to_end import FakeWiki, wait_job
+from .test_end_to_end import FakeWiki, wait_background, wait_job
 
 H = {"X-HXIHelper": "1"}
 
@@ -85,8 +85,7 @@ def test_update_from_resources(tmp_path, monkeypatch):
             # The owner's copy has the data and exports it; that's what goes on Drive.
             start_update(a_ctx)
             assert (await wait_job(a_ctx, "update")).state == "done"
-            await wait_job(a_ctx, "equipment-details")
-            await wait_job(a_ctx, "jobs-details")
+            await wait_background(a_ctx)
             export = await (await a.get("/api/wiki-data/export")).read()
             # As the owner hosts it: wiki.db taken out of the .zip (the timestamp is its own file).
             with zipfile.ZipFile(io.BytesIO(export)) as z:

@@ -15,7 +15,7 @@ from hxihelper.config import AppPaths, Settings
 from hxihelper.refresh import start_update
 from hxihelper.web.app import build_context, create_app
 
-from .test_end_to_end import JOB_LISTS, FakeWiki, wait_job
+from .test_end_to_end import JOB_LISTS, FakeWiki, wait_background, wait_job
 
 H = {"X-HXIHelper": "1"}
 
@@ -48,8 +48,7 @@ def test_export_then_import_into_an_empty_copy(tmp_path):
             # Copy A downloads everything, and its user adds a missing item from its page.
             start_update(a_ctx)
             assert (await wait_job(a_ctx, "update")).state == "done"
-            await wait_job(a_ctx, "equipment-details")
-            await wait_job(a_ctx, "jobs-details")
+            await wait_background(a_ctx)
             assert (await a.post("/api/equipment/add-from-wiki", json={"url": f"{base}/Novia_Earring"},
                                  headers=H)).status == 200
             r = await a.get("/api/wiki-data/export")
@@ -133,8 +132,7 @@ def test_export_then_import_into_an_empty_copy(tmp_path):
             fake.hits.clear()
             start_update(b_ctx)
             assert (await wait_job(b_ctx, "update")).state == "done"
-            await wait_job(b_ctx, "equipment-details")
-            await wait_job(b_ctx, "jobs-details")
+            await wait_background(b_ctx)
             assert [h for h in fake.hits if not h.startswith(JOB_LISTS)] == []
         finally:
             await a.close()

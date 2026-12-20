@@ -9,7 +9,7 @@ from hxihelper.config import AppPaths, Settings
 from hxihelper.refresh import start_update
 from hxihelper.web.app import build_context, create_app
 
-from .test_end_to_end import FakeWiki, wait_job
+from .test_end_to_end import FakeWiki, wait_background, wait_job
 
 H = {"X-HXIHelper": "1"}
 
@@ -28,8 +28,7 @@ def test_add_item_from_wiki_page(tmp_path):
         try:
             start_update(ctx)
             assert (await wait_job(ctx, "update")).state == "done"
-            await wait_job(ctx, "equipment-details")
-            await wait_job(ctx, "jobs-details")
+            await wait_background(ctx)
 
             # Not in any table, so not in the lists.
             assert "Novia Earring" not in await (await client.get("/equipment?q=novia")).text()
@@ -79,7 +78,7 @@ def test_add_item_from_wiki_page(tmp_path):
             fake.hits.clear()
             start_update(ctx)
             assert (await wait_job(ctx, "update")).state == "done"
-            await wait_job(ctx, "equipment-details")
+            await wait_background(ctx)
             assert "/Novia_Earring" not in fake.hits
             assert "Novia Earring" in await (await client.get("/equipment?q=novia")).text()
             text = await (await client.get(f"/profile/{cid}/gearset/{gid}")).text()

@@ -95,6 +95,18 @@ async def wait_job(ctx, job_id, timeout=20):
     raise AssertionError(f"{job_id} did not finish")
 
 
+BACKGROUND_JOBS = ("equipment-details", "jobs-details", "areas-details")
+
+
+async def wait_background(ctx, timeout=40):
+    """Wait for every background download an Update starts (item, job and zone pages), so a test that
+    counts requests afterwards only sees its own."""
+    for job_id in BACKGROUND_JOBS:
+        job = ctx.jobs.get(job_id)
+        if job is not None:
+            assert (await wait_job(ctx, job_id, timeout)).state == "done", job_id
+
+
 def test_full_flow(tmp_path):
     async def run():
         fake = FakeWiki()
