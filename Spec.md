@@ -170,7 +170,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.4.0 (the owner asked for the Areas tab as the next minor version). The version number changes only when the owner
+- **Versioning:** the app is at version 0.4.2 (the owner asked for the Items tab as the next patch version). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -748,6 +748,52 @@ their zones, from the HorizonXI wiki.
   full size in a new tab. Maps are shown from the wiki when the page is opened (not stored in
   HXIHelper), so they need an internet connection. Zones without maps say so.
 - Notes can be kept on the Areas page, each region and each zone, like other pages.
+- *(v0.4.1)* **Maps**, **Mobs** and **Fishing** are collapsible panels on the zone page, closed at
+  first (so maps load from the wiki only when the panel is opened). Each panel's heading says what's
+  inside (number of maps, monsters by kind, catches).
+  - **Mobs**: the zone's notorious monsters, monsters and event monsters, each as a table: name (a
+    link to the mob's page) with any condition ("During foggy weather"), level, drops, steal,
+    family, spawns (a count, or a link to the NM's spawn-location map) and notes. The wiki's note
+    codes (A, NA, L, S, H, M…) explain themselves when pointed at.
+  - **Fishing**: each catch with its skill cap and body of water. Fish link to their page on the
+    Fishing tab; anything else links like a drop (below).
+  - **Drop, steal and catch links**: to HXIHelper's own page when it has one (Weapons / Armor first,
+    then Fishing), otherwise to the item's page on the wiki (marked ↗).
+- *(v0.4.1)* The zone parser reads two more parts of each zone page:
+  - the tables under "Notorious Monsters Found Here", "Regular Monsters Found Here" and "Event
+    Monsters Found Here" (columns by heading: Name, Level, Drops, Steal, Family, Spawns, Notes);
+  - the `fishing-table` (Fish, Cap, Body of Water, with the body of water spanning rows).
+  - Zone pages saved by v0.4.0 lack these, so each is downloaded once more (marked by the saved
+    data's parser version, `v`); opening such a zone fetches it first.
+
+### 5.7 Mobs (v0.4.1)
+
+- Built from the monster tables of the zone pages (§5.6), kept in `area_mobs` in `wiki.db`: one
+  row per monster per zone. A mob that lives in several zones (by name) has one **instance** per
+  zone, each with that zone's level, drops, steal, family, spawns and notes.
+- **Mobs tab** (`/mobs`): every mob once, with its levels, zones and family; NM and event badges. A
+  search box filters by mob, zone or family, and a checkbox shows notorious monsters only. Sorting
+  by level uses each mob's lowest level.
+- **A mob** (`/mobs/<name>`): one card per instance (its zone, linked), with level, drops, steal,
+  family, spawns and notes; drops and steal link as on the zone page.
+
+
+### 5.8 Items (v0.4.2)
+
+- Built from what the other tabs already have; the Items tab downloads nothing itself. An item is
+  any name that appears as a recipe's result or ingredient (Crafting Recipes), a mob's drop or
+  steal (Mobs, from the zone pages), or a catch in a zone's fishing list (Areas). Items are matched
+  by name, ignoring case and extra spaces.
+- **Items tab** (`/items`): every item A–Z, 200 to a page, with counts of mobs that drop it, mobs to
+  steal it from, fishing zones, recipes making it and recipes using it. A search box, and a filter
+  by source (dropped, stolen, caught, crafted, used in recipes).
+- **An item** (`/items/<name>`): links to its page in Weapons / Armor or on the Fishing tab when
+  HXIHelper has one, and to the wiki; then **Dropped by** and **Stolen from** (mob, zone, level,
+  NM badge, condition), **Caught fishing** (zone, body of water, cap; the zone link opens its Fishing
+  panel), **Crafted by** and **Used in** (recipe, craft, level, ingredients).
+- **Links to item pages**: mob drops and steals (zone pages and mob pages), catches in a zone's
+  Fishing panel that aren't fish (fish still open the Fishing tab), and a recipe's result (its
+  heading) and ingredients. An ingredient's "⚒ how to make" chip stays.
 
 ## 6. Non-functional requirements
 
@@ -802,6 +848,8 @@ their zones, from the HorizonXI wiki.
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-19 | v0.4.2: Items tab and a page per item (drops, steals, fishing, recipes making and using it); mob drops and recipe results and ingredients link to it | Owner request (next patch version). Built from existing data, so nothing new is downloaded |
+| 2026-12-19 | v0.4.1: zone pages get collapsible Maps, Mobs and Fishing panels; a Mobs tab and a page per mob, one instance per zone with its own drops; drops and catches link to HXIHelper's pages when it has them | Owner request (next patch version). Zone pages are downloaded once more, since v0.4.0 didn't keep their monster and fishing tables |
 | 2026-12-19 | v0.4.0: Areas tab: regions (with outposts), nations and other groups, zones with connections, zone information and maps, from Category:Areas and each zone's and region's page | Owner request (next minor version). Maps are shown from the wiki rather than stored, to keep the data file small; Shadowreign and Adoulin zones skipped because the wiki hides them |
 | 2026-12-19 | v0.3.6: the app's diamond icon on each side of the footer line; the right-hand one is a hidden button opening a Data tools dialog with Export wiki data and Update from the wiki; ⟳ Update now only updates from HXIHelper Resources; Import wiki data removed (version, wiki link, runs only on this computer) | Owner request (next patch version) |
 | 2026-12-19 | v0.3.5: ✉ Feedback button opening the owner's Google Form (email, bug or use case, description, version pre-filled); answers are appended to the linked HXIHelper Feedback spreadsheet | Owner request (next patch version); the version question was added so bug reports say which version they're about |

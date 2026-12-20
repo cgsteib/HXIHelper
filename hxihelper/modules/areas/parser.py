@@ -20,6 +20,12 @@ from . import HIDDEN_ERA_CLASSES, SECTIONS
 
 _GRID = re.compile(r"\b([A-Z]-\d{1,2})\b")
 
+# v0.4.1: zone pages also give their monsters and fishing; saved zones from v0.4.0 are downloaded again.
+ZONE_PARSER_VERSION = 2
+
+MOB_SECTIONS = [("Notorious_Monsters_Found_Here", "nm"), ("Regular_Monsters_Found_Here", "regular"),
+                ("Event_Monsters_Found_Here", "event")]
+
 
 def _root(html: str) -> Tag:
     soup = BeautifulSoup(html, "html.parser")
@@ -183,6 +189,9 @@ class ZonePage:
     misc: list[str] = field(default_factory=list)
     maps: list[dict] = field(default_factory=list)           # [{"file", "url"}]
     connections: list[dict] = field(default_factory=list)    # [{"name", "title", "grids"}]
+    mobs: list[dict] = field(default_factory=list)           # v0.4.1: see _mobs()
+    fishing: list[dict] = field(default_factory=list)        # v0.4.1: [{"name", "title", "cap", "water"}]
+    v: int = ZONE_PARSER_VERSION                             # zones saved by an older parser are re-read
     revision: int | None = None
 
     def to_dict(self) -> dict:
@@ -243,9 +252,121 @@ def _connections(body: Tag | None) -> list[dict]:
     return out
 
 
+def _links(cell: Tag) -> list[dict]:
+    """Items in a Drops or Steal cell: one per link (or per line, for plain text)."""
+    out = []
+    for a in cell.find_all("a"):
+        href = a.get("href", "")
+        name = clean(a.get_text())
+        if not name or href.startswith(("/File:", "#")) or a.find_parent(class_="tooltip-contents"):
+            continue
+        out.append({"name": name, "title": title_from_url(href)})
+    if not out:
+        for line in cell.get_text("\n").split("\n"):
+            line = clean(line)
+            if line and line not in ("-", "None", "N/A"):
+                out.append({"name": line, "title": None})
+    return out
+
+
+def _table_after(root: Tag, heading_id: str) -> Tag | None:
+    span = root.find(class_="mw-headline", id=heading_id)
+    heading = span.find_parent(["h2", "h3"]) if span else None
+    if heading is None:
+        return None
+    start = heading.parent if "mw-heading" in (heading.parent.get("class") or []) else heading
+    for sib in start.next_siblings:
+        if not isinstance(sib, Tag):
+            continue
+        if sib.name in ("h2",) or (sib.name == "div" and sib.find("h2")):
+            return None
+        table = sib if sib.name == "table" else sib.find("table")
+        if table is not None:
+            return table
+    return None
+
+
+def _mobs(root: Tag) -> list[dict]:
+    """Every monster row of the zone: notorious, regular and event monsters."""
+    out = []
+    for heading_id, kind in MOB_SECTIONS:
+        table = _table_after(root, heading_id)
+        if table is None:
+            continue
+        rows = table.find_all("tr")
+        if not rows:
+            continue
+        cols = [clean(c.get_text()).lower() for c in rows[0].find_all(["th", "td"])]
+        for tr in rows[1:]:
+            cells = tr.find_all(["td", "th"], recursive=False)
+            if len(cells) < 2 or all(c.name == "th" for c in cells):
+                continue
+            cell = dict(zip(cols, cells))
+            name_cell = cell.get("name")
+            if name_cell is None:
+                continue
+            a = next((a for a in name_cell.find_all("a") if title_from_url(a.get("href", ""))), None)
+            cond = name_cell.find("dl")
+            condition = text_of(cond) if cond else ""
+            if cond:
+                cond.extract()
+            name = clean(a.get_text()) if a else text_of(name_cell)
+            if not name:
+                continue
+            family = cell.get("family")
+            fam_link = family.find("a") if family else None
+            spawns = cell.get("spawns")
+            spawn_map = None
+            if spawns is not None:
+                img = next((i for i in spawns.find_all("img") if not i.find_parent(class_="tooltip-contents")), None)
+                full = _full_image(img.get("src", "")) if img else None
+                spawn_map = full[1] if full else None
+            out.append({
+                "kind": kind, "name": name, "title": title_from_url(a.get("href", "")) if a else None,
+                "condition": condition,
+                "level": text_of(cell["level"]) if "level" in cell else "",
+                "drops": _links(cell["drops"]) if "drops" in cell else [],
+                "steal": _links(cell["steal"]) if "steal" in cell else [],
+                "family": text_of(family) if family else "",
+                "family_title": title_from_url(fam_link.get("href", "")) if fam_link else None,
+                "spawns": text_of(spawns) if spawns is not None else "",
+                "spawn_map": spawn_map,
+                "notes": text_of(cell["notes"]) if "notes" in cell else "",
+            })
+    return out
+
+
+def _fishing(root: Tag) -> list[dict]:
+    table = root.select_one("table.fishing-table")
+    if table is None:
+        return []
+    out, water, water_left = [], "", 0
+    for tr in table.find_all("tr"):
+        cells = tr.find_all(["td"], recursive=False)
+        if not cells:
+            continue
+        a = cells[0].find("a")
+        name = clean(cells[0].get_text())
+        if not name:
+            continue
+        cap = clean(cells[1].get_text()) if len(cells) > 1 else ""
+        if len(cells) > 2:
+            water = text_of(cells[2])
+            water_left = int(cells[2].get("rowspan") or 1) - 1
+        elif water_left > 0:
+            water_left -= 1
+        else:
+            water = ""
+        out.append({"name": name, "title": title_from_url(a.get("href", "")) if a else None,
+                    "cap": cap, "water": water})
+    return out
+
+
 def parse_zone_page(html: str) -> ZonePage:
     root = _root(html)
     page = ZonePage(revision=revision_id(html))
+    page.mobs = _mobs(root)
+    page.fishing = _fishing(root)
     desc = _section_body(root, "Description")
     if desc is not None:
         page.description = text_of(desc)

@@ -307,6 +307,15 @@ class EquipmentStore:
             return _row(r) if r else None
         return self.db.call(q)
 
+    def known_keys(self, names: list[str]) -> set[str]:
+        """Which of these item names (lower-cased keys) HXIHelper has a page for (v0.4.1)."""
+        keys = sorted({n.strip().lower() for n in names if n})
+        if not keys:
+            return set()
+        marks = ",".join("?" * len(keys))
+        return self.db.call(lambda con: {r[0] for r in con.execute(
+            f"SELECT key FROM equip_items WHERE key IN ({marks})", keys)})
+
     def has_item(self, name: str) -> bool:
         return self.db.call(lambda con: con.execute(
             "SELECT 1 FROM equip_items WHERE key = ?", (name.strip().lower(),)).fetchone() is not None)

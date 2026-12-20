@@ -62,6 +62,11 @@ class FishingModule(Module):
     async def status(self) -> dict:
         return {"fish": await asyncio.to_thread(self.store.count)}
 
+    async def fish_urls(self, names: list[str]) -> dict[str, str]:
+        """{name: fish page} for the names that are fish HXIHelper has (v0.4.1)."""
+        known = await asyncio.to_thread(self.store.known_keys, names)
+        return {n: fish_url(n.strip().lower()) for n in names if n and n.strip().lower() in known}
+
     async def import_legacy(self, fishes: list[Fish]) -> int:
         """Fish that v0.1.0 kept inside Crafting Recipes (see CraftingModule.on_startup)."""
         if await asyncio.to_thread(self.store.count):

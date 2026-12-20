@@ -18,13 +18,27 @@ from ...wiki.client import (
     WikiUnavailable,
 )
 from ..base import Module
+from ..items import item_url
 from . import AREAS_PAGE, KIND_LABELS, KIND_SINGULAR, SECTIONS
-from .parser import parse_areas_index, parse_region_page, parse_zone_page
-from .store import AreasStore
+from .parser import (
+    ZONE_PARSER_VERSION,
+    parse_areas_index,
+    parse_region_page,
+    parse_zone_page,
+)
+from .store import AreasStore, mob_key
 
 log = logging.getLogger(__name__)
 
 DETAILS_JOB = "areas-details"
+
+# The wiki's key for the Notes column of its monster tables.
+NOTES_LEGEND = {
+    "A": "Aggressive", "NA": "Non-aggressive", "L": "Links", "S": "Detects by sight", "H": "Detects by sound",
+    "HP": "Detects low HP", "M": "Detects magic", "Sc": "Follows by scent", "T(S)": "True-sight",
+    "T(H)": "True-hearing", "JA": "Detects job abilities", "WS": "Detects weapon skills",
+    "Z(D)": "Asleep in daytime", "Z(N)": "Asleep at night", "A(R)": "Aggressive to Reive participants",
+}
 
 
 class AreasModule(Module):
@@ -107,10 +121,11 @@ class AreasModule(Module):
             try:
                 resp = await self.ctx.client.get(title, priority)
             except DisallowedByRobots:
-                await asyncio.to_thread(self.store.save_detail, title, kind, {"missing": True}, lastmod)
+                await asyncio.to_thread(self.store.save_detail, title, kind,
+                                        {"missing": True, "v": ZONE_PARSER_VERSION}, lastmod)
                 return
             if resp.status == 404:
-                data = {"missing": True}
+                data = {"missing": True, "v": ZONE_PARSER_VERSION}
             elif not resp.ok:
                 raise WikiUnavailable(f"{title}: HTTP {resp.status}")
             else:
@@ -178,20 +193,55 @@ class AreasModule(Module):
             return await render(request, "not_found.html", {
                 "what": "zone", "hint": "Click ⟳ Update to get the latest data."},
                 note_key=f"zone:{title}", note_title=f"Zone: {title.replace('_', ' ')}", status=404)
-        if not zone["downloaded"]:
+        if not zone["downloaded"] or zone.get("v", 1) < ZONE_PARSER_VERSION:
             self.request_zone(title)
         for m in zone.get("maps") or []:
             m["src"] = self._image_url(m["url"])
+        mobs = zone.get("mobs") or []
+        # v0.4.2: drops and steals open the item's page on the Items tab; in the Fishing panel, fish open
+        # the Fishing tab and other catches their item page.
+        links = {d["name"]: item_url(d["name"]) for m in mobs for d in (m.get("drops") or []) + (m.get("steal") or [])}
+        catches = [f["name"] for f in zone.get("fishing") or []]
+        catch_links = {n: item_url(n) for n in catches} | await self.fish_links(catches)
+        for m in mobs:
+            m["key"] = mob_key(m["name"])
+            if m.get("spawn_map"):
+                m["spawn_map_src"] = self._image_url(m["spawn_map"])
+        kinds = [("nm", "Notorious monsters"), ("regular", "Monsters"), ("event", "Event monsters")]
+        mob_groups = [{"kind": k, "label": label, "mobs": [m for m in mobs if m["kind"] == k]} for k, label in kinds]
         return await render(request, "areas/zone.html", {
-            "zone": zone, "delay": int(self.ctx.client.delay),
+            "zone": zone, "delay": int(self.ctx.client.delay), "mob_groups": [g for g in mob_groups if g["mobs"]],
+            "mob_total": len(mobs), "links": links, "catch_links": catch_links, "wiki": self.ctx.client.url_for,
+            "notes_legend": NOTES_LEGEND, "old_zone": zone["downloaded"] and zone.get("v", 1) < ZONE_PARSER_VERSION,
         }, note_key=f"zone:{title}", note_title=f"Zone: {zone['name']}", page_title=zone["name"])
+
+    async def fish_links(self, names: list[str]) -> dict[str, str]:
+        """{name: page on the Fishing tab} for the names that are fish HXIHelper has."""
+        fishing = self.ctx.module("fishing")
+        return await fishing.fish_urls(sorted(set(names))) if fishing and names else {}
 
     async def zone_status(self, request: web.Request):
         title = unquote(request.match_info["title"]).replace(" ", "_")
         zone = await asyncio.to_thread(self.store.zone, title)
-        return web.json_response({"ready": bool(zone and zone["downloaded"])})
+        return web.json_response({"ready": bool(zone and zone["downloaded"]
+                                                and zone.get("v", 1) >= ZONE_PARSER_VERSION)})
 
     # ------------------------------------------- lookups for other modules
+    async def mobs(self) -> list[dict]:
+        return await asyncio.to_thread(self.store.mobs)
+
+    async def mob(self, key: str) -> dict | None:
+        return await asyncio.to_thread(self.store.mob, key)
+
+    async def item_sources(self) -> dict[str, dict]:
+        return await asyncio.to_thread(self.store.item_sources)
+
+    async def mob_count(self) -> int:
+        return await asyncio.to_thread(self.store.mob_count)
+
+    def image_url(self, url: str) -> str:
+        return self._image_url(url)
+
     async def zone_names(self) -> dict[str, str]:
         """{page title: zone name} for every zone, for linking from other tabs."""
         groups = await asyncio.to_thread(self.store.groups)

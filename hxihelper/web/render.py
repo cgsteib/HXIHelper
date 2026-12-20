@@ -14,6 +14,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
 
 from .. import FEEDBACK_FORM, FEEDBACK_VERSION_FIELD, __version__
+from ..modules.items import item_url
 from .sorting import header_link
 
 CTX_KEY = web.AppKey("ctx", object)
@@ -64,6 +65,7 @@ def make_env() -> Environment:
     env.filters["urlq"] = lambda s: quote(str(s), safe="")
     env.globals["sort_link"] = header_link
     env.globals["feedback_url"] = feedback_url
+    env.globals["item_url"] = item_url          # v0.4.2: the Items tab's page for a name
     return env
 
 

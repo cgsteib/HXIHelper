@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Mobs</h1>
+{% if mobs %}
+<p class="muted">{{ "{:,}".format(mobs|length) }} mobs in {{ zones }} zones, from the zones' pages on the wiki. A mob that
+  lives in several zones has an entry for each, with that zone's level, drops and notes.{% if status.pending %}
+  ({{ "{:,}".format(status.detailed) }} of {{ "{:,}".format(status.pages) }} zone and region pages downloaded so far:
+  the list grows as the rest arrive.){% endif %}</p>
+<div class="filter-bar">
+  <input type="search" id="mob-filter" placeholder="Find a mob, zone or family…" aria-label="Find a mob, zone or family"
+         autocomplete="off">
+  <label class="small"><input type="checkbox" id="mob-nm"> Notorious monsters only</label>
+</div>
+<table class="data compact client-sort" id="mob-table">
+  <thead><tr><th>Mob</th><th class="c" data-sort-type="number">Level</th><th>Zones</th><th>Family</th></tr></thead>
+  <tbody>
+  {% for m in mobs %}
+    <tr data-search="{{ m.name|lower }} {{ m.zones|join(' ')|lower }} {{ m.families|join(' ')|lower }}"
+        data-nm="{{ 1 if m.nm else 0 }}">
+      <td><a href="{{ mob_url(m.key) }}">{{ m.name }}</a>{% if m.nm %} <span class="badge nm">NM</span>{% endif %}
+        {% if m.event %} <span class="badge">Event</span>{% endif %}</td>
+      <td class="c nowrap" data-sort="{{ m.min_level if m.min_level is not none else 999 }}">{{ m.levels|join(', ') }}</td>
+      <td>{{ m.zones|join(', ') }}</td>
+      <td>{{ m.families|join(', ') }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="muted" id="mob-none" hidden>No mob matches.</p>
+{% else %}
+<div class="card"><p>No mobs yet. They come from the zone pages on the Areas tab: click <strong>⟳ Update</strong> to get
+  the data{% if status.pending %}, or wait for the zone pages that are downloading ({{ "{:,}".format(status.detailed) }} of
+  {{ "{:,}".format(status.pages) }} so far){% endif %}.</p></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const box = document.getElementById("mob-filter"), nm = document.getElementById("mob-nm");
+  if (!box) return;
+  const apply = () => {
+    const q = box.value.trim().toLowerCase();
+    let any = false;
+    document.querySelectorAll("#mob-table tbody tr").forEach((tr) => {
+      const hit = (!q || tr.dataset.search.includes(q)) && (!nm.checked || tr.dataset.nm === "1");
+      tr.hidden = !hit;
+      any = any || hit;
+    });
+    document.getElementById("mob-none").hidden = any;
+  };
+  box.addEventListener("input", apply);
+  nm.addEventListener("change", apply);
+})();
+</script>
+{% endblock %}

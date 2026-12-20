@@ -231,6 +231,22 @@ class CraftingStore:
     def recipes_using(self, name: str) -> list[RecipeRow]:
         return self.search(text=name, mode="ingredient", exact=True)
 
+    def item_summary(self) -> dict[str, dict]:
+        """Every item named in a recipe (v0.4.2): {lower-case name: {name, made, used, url}}."""
+        def q(con):
+            out: dict[str, dict] = {}
+            for name, url, n in con.execute(
+                    "SELECT result, MAX(result_url), COUNT(*) FROM crafting_recipes GROUP BY result COLLATE NOCASE"):
+                out[name.lower()] = {"name": name, "made": n, "used": 0, "url": url}
+            for name, url, n in con.execute(
+                    "SELECT name, MAX(url), COUNT(DISTINCT recipe_id) FROM crafting_ingredients "
+                    "GROUP BY name COLLATE NOCASE"):
+                e = out.setdefault(name.lower(), {"name": name, "made": 0, "used": 0, "url": url})
+                e["used"] = n
+                e["url"] = e["url"] or url
+            return out
+        return self.db.call(q)
+
     def craftable(self, names: list[str]) -> set[str]:
         if not names:
             return set()

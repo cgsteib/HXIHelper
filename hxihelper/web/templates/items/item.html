@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="crumbs"><a href="/items">Items</a></p>
+<h1>{{ item.name }}</h1>
+<p class="subtitle">
+  {% if gear %}<a class="chip" href="{{ gear }}">⚔ In Weapons / Armor</a>{% endif %}
+  {% if fish %}<a class="chip" href="{{ fish }}">🐟 On the Fishing tab</a>{% endif %}
+  <a class="chip" href="{{ wiki }}" target="_blank" rel="noopener">On the wiki ↗</a>
+</p>
+
+{% set nothing = not (item.drops or item.steals or item.catches or making or using) %}
+{% if nothing %}
+<div class="card"><p class="muted">No mob drops it, no recipe makes or uses it, and no zone lists it for fishing.</p></div>
+{% endif %}
+
+{% if item.drops %}
+<section class="card">
+  <h2>Dropped by <span class="muted small">({{ item.drops|length }})</span></h2>
+  <table class="data compact client-sort">
+    <thead><tr><th>Mob</th><th>Zone</th><th class="c">Level</th></tr></thead>
+    <tbody>
+    {% for d in item.drops %}
+      <tr><td><a href="/mobs/{{ d.mob_key|urlq }}">{{ d.mob }}</a>{% if d.kind == 'nm' %} <span class="badge nm">NM</span>{% endif %}
+          {% if d.condition %}<div class="small muted">{{ d.condition }}</div>{% endif %}</td>
+        <td><a href="/areas/zone/{{ d.zone_title|urlq }}">{{ d.zone_name }}</a></td>
+        <td class="c nowrap">{{ d.level }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if item.steals %}
+<section class="card">
+  <h2>Stolen from <span class="muted small">({{ item.steals|length }})</span></h2>
+  <table class="data compact client-sort">
+    <thead><tr><th>Mob</th><th>Zone</th><th class="c">Level</th></tr></thead>
+    <tbody>
+    {% for d in item.steals %}
+      <tr><td><a href="/mobs/{{ d.mob_key|urlq }}">{{ d.mob }}</a>{% if d.kind == 'nm' %} <span class="badge nm">NM</span>{% endif %}</td>
+        <td><a href="/areas/zone/{{ d.zone_title|urlq }}">{{ d.zone_name }}</a></td>
+        <td class="c nowrap">{{ d.level }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if item.catches %}
+<section class="card">
+  <h2>Caught fishing <span class="muted small">({{ item.catches|length }} zone{{ '' if item.catches|length == 1 else 's' }})</span></h2>
+  <table class="data compact client-sort">
+    <thead><tr><th>Zone</th><th>Body of water</th><th class="c">Cap</th></tr></thead>
+    <tbody>
+    {% for c in item.catches %}
+      <tr><td><a href="/areas/zone/{{ c.zone_title|urlq }}#fishing">{{ c.zone_name }}</a></td><td>{{ c.water }}</td>
+        <td class="c">{{ c.cap }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% for title, list in [("Crafted by", making), ("Used in", using)] %}
+{% if list %}
+<section class="card">
+  <h2>{{ title }} <span class="muted small">({{ list|length }} recipe{{ '' if list|length == 1 else 's' }})</span></h2>
+  <table class="data compact client-sort">
+    <thead><tr><th>Recipe</th><th>Craft</th><th class="c">Level</th><th>Ingredients</th></tr></thead>
+    <tbody>
+    {% for r in list %}
+      <tr><td><a href="{{ recipe_url(r.key) }}">{{ r.result }}{% if r.result_qty > 1 %} x{{ r.result_qty }}{% endif %}</a>
+          {% if r.kind != 'synthesis' %} <span class="badge">{{ r.kind|capitalize }}</span>{% endif %}</td>
+        <td>{{ r.main_craft or '' }}</td><td class="c">{{ r.level_text or (r.craft_level if r.craft_level is not none else '') }}</td>
+        <td class="small">{{ r.ingredients }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endfor %}
+{% endblock %}

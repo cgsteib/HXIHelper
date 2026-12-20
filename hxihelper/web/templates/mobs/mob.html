@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "areas/_mobs.html" as mob_ui %}
+{% block content %}
+<p class="crumbs"><a href="/mobs">Mobs</a></p>
+<h1>{{ mob.name }}</h1>
+<p class="subtitle">
+  {% if mob.nm %}<span class="badge nm">Notorious monster</span>{% endif %}
+  <span class="badge">{{ mob.instances|length }} {{ 'place' if mob.instances|length == 1 else 'places' }}</span>
+</p>
+
+{% for i in mob.instances %}
+<section class="card mob-instance">
+  <h2><a href="/areas/zone/{{ i.zone_title|urlq }}">{{ i.zone_name }}</a>
+    {% if i.kind == 'nm' %}<span class="badge nm">NM</span>{% elif i.kind == 'event' %}<span class="badge">Event</span>{% endif %}</h2>
+  {% if i.condition %}<p class="muted">{{ i.condition }}</p>{% endif %}
+  <table class="data compact kv">
+    <tbody>
+      {% if i.level %}<tr><th>Level</th><td>{{ i.level }}</td></tr>{% endif %}
+      {% if i.kind != 'event' %}
+      <tr><th>Drops</th><td>{{ mob_ui.items(i.drops, links, wiki) }}</td></tr>
+      <tr><th>Steal</th><td>{{ mob_ui.items(i.steal, links, wiki) }}</td></tr>
+      {% endif %}
+      <tr><th>Family</th><td>{% if i.family_title %}<a href="{{ wiki(i.family_title) }}" target="_blank" rel="noopener">{{ i.family }} ↗</a>{% else %}{{ i.family or '—' }}{% endif %}</td></tr>
+      <tr><th>Spawns</th><td>{{ mob_ui.spawns(i) or '—' }}</td></tr>
+      <tr><th>Notes</th><td>{{ mob_ui.notes(i.notes, notes_legend) or '—' }}</td></tr>
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+
+<p class="small muted">Items link to their page on the Items tab.
+  {% if mob.title %}<a href="{{ wiki(mob.title) }}" target="_blank" rel="noopener">{{ mob.name }} on the wiki ↗</a>{% endif %}</p>
+{% endblock %}

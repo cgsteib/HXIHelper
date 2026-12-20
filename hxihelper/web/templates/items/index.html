@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Items</h1>
+{% if total %}
+<p class="muted">{{ "{:,}".format(total) }} items from the other tabs: recipe results and ingredients, mob drops and steals,
+  and fishing catches. Open one to see everywhere it comes from and what it's used for.</p>
+<form class="filter-bar" method="get" action="/items">
+  <input type="search" name="q" value="{{ q }}" placeholder="Find an item…" aria-label="Find an item" autocomplete="off">
+  <select name="source" aria-label="Where it comes from" onchange="this.form.submit()">
+    <option value="">Any source</option>
+    {% for k, label in sources.items() %}<option value="{{ k }}" {% if source == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="btn" type="submit">Search</button>
+  {% if q or source %}<a href="/items" class="small">Clear</a>{% endif %}
+</form>
+<p class="small muted">{{ "{:,}".format(matches) }} item{{ '' if matches == 1 else 's' }}{% if pages > 1 %}, page {{ page }} of {{ pages }}{% endif %}.</p>
+{% if rows %}
+<table class="data compact client-sort" id="item-table">
+  <thead><tr><th>Item</th><th class="c">Dropped by</th><th class="c">Stolen from</th><th class="c">Fishing zones</th>
+    <th class="c">Recipes making it</th><th class="c">Recipes using it</th></tr></thead>
+  <tbody>
+  {% for e in rows %}
+    <tr><td><a href="{{ item_url(e.key) }}">{{ e.name }}</a></td>
+      <td class="c">{{ e.mobs or '' }}</td><td class="c">{{ e.steals|length or '' }}</td><td class="c">{{ e.zones or '' }}</td>
+      <td class="c">{{ e.made or '' }}</td><td class="c">{{ e.used or '' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No item matches.</p>
+{% endif %}
+{% if pages > 1 %}
+<p class="pager">{% if page > 1 %}<a href="{{ link(page=page - 1) }}">← Previous</a>{% endif %}
+  <span class="muted">Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a href="{{ link(page=page + 1) }}">Next →</a>{% endif %}</p>
+{% endif %}
+{% else %}
+<div class="card"><p>No items yet. They come from the Crafting Recipes, Areas and Mobs data: click <strong>⟳ Update</strong>
+  to get it.</p></div>
+{% endif %}
+{% endblock %}

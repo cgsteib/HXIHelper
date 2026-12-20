@@ -129,6 +129,15 @@ class FishingStore:
             rod_count=r["rod_count"], needs_verification=bool(r["needs_verification"]),
         ) for r in con.execute(sql, params)])
 
+    def known_keys(self, names: list[str]) -> set[str]:
+        """Which of these names are fish HXIHelper has (keys are lower-cased names; v0.4.1)."""
+        keys = sorted({n.strip().lower() for n in names if n})
+        if not keys:
+            return set()
+        marks = ",".join("?" * len(keys))
+        return self.db.call(lambda con: {r[0] for r in con.execute(
+            f"SELECT key FROM fish WHERE key IN ({marks})", keys)})
+
     def get(self, key: str) -> Fish | None:
         def q(con):
             r = con.execute("SELECT * FROM fish WHERE key = ?", (key,)).fetchone()

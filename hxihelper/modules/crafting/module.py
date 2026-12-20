@@ -112,6 +112,9 @@ class CraftingModule(Module):
     async def recipes_using(self, name: str):
         return await asyncio.to_thread(self.store.recipes_using, name)
 
+    async def item_summary(self) -> dict[str, dict]:
+        return await asyncio.to_thread(self.store.item_summary)
+
     def recipe_url(self, key: str) -> str:
         return f"/crafting/recipe/{key}"
 

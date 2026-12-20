@@ -28,6 +28,10 @@ What it does so far:
   skill-cap table, merits with their point costs, and pet commands for Summoner, Beastmaster and Puppetmaster.
 - **Areas:** every region, nation and zone, as the wiki groups them: each region's outpost, and for each zone
   its type, connections (with map grid squares), maps, hobbies, requirements and more.
+- **Items:** every item named in a recipe, a mob's drops or a zone's fishing, with everywhere it comes from
+  (mobs, fishing, recipes) and every recipe that uses it.
+- **Mobs:** every monster from the zone pages: for each zone it lives in, its level, drops, steal, family and
+  notes. Each zone page lists its mobs and its fishing too.
 - **Missing items:** the wiki's tables leave a few items out. Paste an item's wiki page address
   into **Missing an item?** (on Weapons / Armor, or in a character's gear search) to add it.
 - **Profile:** your characters, with their race and sex, each job's level, general and job merits, the gear they own,

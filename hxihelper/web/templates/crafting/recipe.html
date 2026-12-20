@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <p class="crumbs"><a href="/crafting">Crafting Recipes</a>{% if r.main_craft %} › <a href="/crafting?craft={{ r.main_craft|urlq }}">{{ r.main_craft }}</a>{% endif %}</p>
-<h1>{{ r.result }}{% if r.result_qty > 1 %} <span class="muted">x{{ r.result_qty }}</span>{% endif %}</h1>
+<h1><a href="{{ item_url(r.result) }}" class="plain-link" title="Where else to get {{ r.result }}, and what uses it">{{ r.result }}</a>{% if r.result_qty > 1 %} <span class="muted">x{{ r.result_qty }}</span>{% endif %}</h1>
 <p class="muted">{% if r.band %}{{ r.band }}{% endif %}{% if r.expansion %} · {{ r.expansion }}{% endif %}</p>
 {% if r.needs_verification %}<p class="warn">⚠ The wiki flags part of this recipe as needing verification.</p>{% endif %}
 
@@ -25,7 +25,7 @@
     <h2>Ingredients</h2>
     <ul class="ingredients">
       {% for i in r.ingredients %}
-      <li><a href="/crafting?q={{ i.name|urlq }}&mode=ingredient&exact=1" title="Recipes that use {{ i.name }}">{{ i.name }}</a>{% if i.qty > 1 %} x{{ i.qty }}{% endif %}
+      <li><a href="{{ item_url(i.name) }}" title="Where to get {{ i.name }}, and what else uses it">{{ i.name }}</a>{% if i.qty > 1 %} x{{ i.qty }}{% endif %}
         {% if i.name in craftable %} <a class="chip" href="/crafting?q={{ i.name|urlq }}&mode=result&exact=1">⚒ how to make</a>{% endif %}</li>
       {% endfor %}
     </ul>
@@ -39,6 +39,7 @@
 </div>
 
 <p class="links">
+  <a href="{{ item_url(r.result) }}">{{ r.result }} on the Items tab</a> ·
   {% if item_link %}<a href="{{ item_link }}">View {{ r.result }} in Weapons / Armor</a> · {% endif %}
   <a href="/crafting?q={{ r.result|urlq }}&mode=ingredient&exact=1">Recipes that use {{ r.result }}</a> ·
   <a href="/crafting?q={{ r.result|urlq }}&mode=result&exact=1">All recipes that make {{ r.result }}</a>

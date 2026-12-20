@@ -183,6 +183,11 @@ class EquipmentModule(Module):
         params = {k: v for k, v in (("cat", category), ("job", job)) if v}
         return "/equipment" + ("?" + urlencode(params) if params else "")
 
+    async def item_urls(self, names: list[str]) -> dict[str, str]:
+        """{name: page address} for the names HXIHelper has an item page for (v0.4.1)."""
+        known = await asyncio.to_thread(self.store.known_keys, names)
+        return {n: item_url(item_key(n)) for n in names if n and n.strip().lower() in known}
+
     async def item_url_for(self, name: str) -> str | None:
         if await asyncio.to_thread(self.store.has_item, name):
             return item_url(item_key(name))

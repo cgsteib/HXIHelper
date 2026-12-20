@@ -196,8 +196,10 @@
     const body = table.tBodies[0];
     const rows = Array.from(body.rows);
     rows.sort((r1, r2) => {
-      const a = sortValue(r1.cells[col] ? r1.cells[col].textContent : "");
-      const b = sortValue(r2.cells[col] ? r2.cells[col].textContent : "");
+      // A cell's data-sort (v0.4.1, e.g. a mob's lowest level) sorts in place of its text.
+      const text = (c) => (c ? (c.dataset.sort !== undefined ? c.dataset.sort : c.textContent) : "");
+      const a = sortValue(text(r1.cells[col]));
+      const b = sortValue(text(r2.cells[col]));
       if (a === null && b === null) return 0;
       if (a === null) return 1;   // blanks last in both directions
       if (b === null) return -1;

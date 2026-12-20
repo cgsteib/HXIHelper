@@ -1,0 +1,20 @@
+{# Shared by the zone page and the mob page (v0.4.1). #}
+{% macro items(list, links, wiki) -%}
+{%- for d in list -%}
+{%- if links.get(d.name) %}<a href="{{ links[d.name] }}">{{ d.name }}</a>
+{%- elif d.title %}<a href="{{ wiki(d.title) }}" target="_blank" rel="noopener" class="wiki-link">{{ d.name }}</a>
+{%- else %}{{ d.name }}{% endif %}{% if not loop.last %}<br>{% endif %}
+{%- else %}<span class="muted">—</span>{%- endfor -%}
+{%- endmacro %}
+
+{% macro notes(text, legend) -%}
+{%- for code in (text or '').replace(';', ',').split(',') -%}
+{%- set c = code.strip() -%}
+{%- if c -%}{%- if legend.get(c) %}<abbr title="{{ legend[c] }}">{{ c }}</abbr>{% else %}{{ c }}{% endif %}{% if not loop.last %}, {% endif %}{%- endif -%}
+{%- endfor -%}
+{%- endmacro %}
+
+{% macro spawns(m) -%}
+{%- if m.spawn_map_src %}<a href="{{ m.spawn_map_src }}" target="_blank" rel="noopener">Spawn map ↗</a>{% if m.spawns %} · {% endif %}{% endif -%}
+{{ m.spawns }}
+{%- endmacro %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "areas/_mobs.html" as mob_ui %}
 {% block content %}
 <p class="crumbs"><a href="/areas">Areas</a>{% for g in zone.groups %} › <a href="/areas/region/{{ g.name|urlq }}">{{ g.name }}</a>{% endfor %}</p>
 <h1>{{ zone.name }}</h1>
@@ -58,10 +59,19 @@
   </section>
 </div>
 
-<section class="card" id="maps">
-  <h2>Maps{% if zone.maps %} <span class="muted small">({{ zone.maps|length }})</span>{% endif %}</h2>
+{% if old_zone %}
+<div class="card waiting" data-poll-url="/api/areas/zone/{{ zone.title|urlq }}/status">
+  <p><strong>This zone's monsters and fishing are still downloading</strong> (zones saved before v0.4.1 are read
+    again). It's been moved to the front of the queue, and this page refreshes when it's done.</p>
+</div>
+{% endif %}
+
+<details class="weapon-panel zone-panel" id="maps">
+  <summary><span class="weapon-name">Maps</span>
+    <span class="muted small">{% if zone.maps %}{{ zone.maps|length }} map{{ '' if zone.maps|length == 1 else 's' }}{% else %}none{% endif %}</span></summary>
+  <div class="weapon-body">
   {% if zone.maps %}
-  <p class="small muted">Shown from the wiki when you open this page. Click a map for full size.</p>
+  <p class="small muted">Shown from the wiki when you open this panel. Click a map for full size.</p>
   <div class="zone-maps">
     {% for m in zone.maps %}
     <figure class="zone-map">
@@ -73,7 +83,56 @@
   {% else %}
   <p class="muted">This zone has no map.</p>
   {% endif %}
-</section>
+  </div>
+</details>
+
+{% if not old_zone %}
+<details class="weapon-panel zone-panel" id="mobs">
+  <summary><span class="weapon-name">Mobs</span>
+    <span class="muted small">{% if mob_total %}{% for g in mob_groups %}{{ g.mobs|length }} {{ g.label|lower if g.mobs|length != 1 else g.label[:-1]|lower }}{{ " · " if not loop.last }}{% endfor %}{% else %}none listed{% endif %}</span></summary>
+  <div class="weapon-body">
+  {% if mob_total %}
+  {% for g in mob_groups %}
+  <h3>{{ g.label }}</h3>
+  <table class="data compact client-sort zone-mobs">
+    <thead><tr><th>Name</th>{% if g.kind != 'event' %}<th class="c">Level</th><th>Drops</th><th>Steal</th>{% endif %}<th>Family</th><th>Spawns</th><th>Notes</th></tr></thead>
+    <tbody>
+    {% for m in g.mobs %}
+      <tr><td><a href="/mobs/{{ m.key|urlq }}"><strong>{{ m.name }}</strong></a>{% if m.condition %}<div class="small muted">{{ m.condition }}</div>{% endif %}</td>
+        {% if g.kind != 'event' %}<td class="c nowrap">{{ m.level }}</td>
+        <td>{{ mob_ui.items(m.drops, links, wiki) }}</td><td>{{ mob_ui.items(m.steal, links, wiki) }}</td>{% endif %}
+        <td>{{ m.family }}</td><td>{{ mob_ui.spawns(m) }}</td><td>{{ mob_ui.notes(m.notes, notes_legend) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+  <p class="small muted">Items link to their page on the Items tab. Point at a note (A, L, S…) for what it means.</p>
+  {% else %}
+  <p class="muted">The wiki lists no monsters here.</p>
+  {% endif %}
+  </div>
+</details>
+
+<details class="weapon-panel zone-panel" id="fishing">
+  <summary><span class="weapon-name">Fishing</span>
+    <span class="muted small">{% if zone.fishing %}{{ zone.fishing|length }} catch{{ '' if zone.fishing|length == 1 else 'es' }}{% else %}none listed{% endif %}</span></summary>
+  <div class="weapon-body">
+  {% if zone.fishing %}
+  <table class="data compact client-sort">
+    <thead><tr><th>Catch</th><th class="c">Cap</th><th>Body of water</th></tr></thead>
+    <tbody>
+    {% for f in zone.fishing %}
+      <tr><td>{{ mob_ui.items([f], catch_links, wiki) }}</td><td class="c">{{ f.cap }}</td><td>{{ f.water }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="small muted">Fish link to their entry on the Fishing tab, anything else to its page on the Items tab.</p>
+  {% else %}
+  <p class="muted">The wiki lists no fishing here.</p>
+  {% endif %}
+  </div>
+</details>
+{% endif %}
 {% endif %}
 
 <p class="small muted"><a href="https://horizonffxi.wiki/{{ zone.title|urlq }}" target="_blank" rel="noopener">{{ zone.name }} on the wiki ↗</a>
