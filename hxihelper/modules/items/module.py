@@ -8,6 +8,7 @@ from aiohttp import web
 
 from ...web.render import render
 from ..base import Module
+from ..mobs.lsb import norm
 from . import item_key, item_url
 
 PAGE_SIZE = 200
@@ -103,6 +104,11 @@ class ItemsModule(Module):
         if item is None:
             item = {"key": key, "name": name, "made": 0, "used": 0, "drops": [], "steals": [], "catches": [],
                     "wiki": None}
+        mobs = self.ctx.module("mobs")
+        if mobs and item["drops"]:
+            rates = await mobs.drop_rates(sorted({(d["zone_title"], d["mob"]) for d in item["drops"]}))
+            for d in item["drops"]:
+                d["rate"] = (rates.get((d["zone_title"], d["mob"])) or {}).get(norm(name))
         crafting = self.ctx.module("crafting")
         making = await crafting.recipes_making(name) if crafting and item["made"] else []
         using = await crafting.recipes_using(name) if crafting and item["used"] else []

@@ -26,6 +26,8 @@ class AppContext:
     jobs: JobManager
     modules: dict[str, "Module"] = field(default_factory=dict)
     latest_release: dict | None = None  # set by the update checker
+    # v0.4.3: (GitHub API base, raw file base) for LandSandBoat drop rates; None turns them off (tests).
+    lsb: tuple[str, str] | None = None
 
     def module(self, module_id: str) -> "Module | None":
         return self.modules.get(module_id)

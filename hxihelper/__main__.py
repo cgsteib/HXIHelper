@@ -128,8 +128,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     _mutex = create_windows_mutex()  # noqa: F841 - held for the life of the process
+    from .modules.mobs.lsb import API_BASE, RAW_BASE
     from .web.app import build_context
-    ctx = build_context(paths, settings)
+    ctx = build_context(paths, settings, lsb=(API_BASE, RAW_BASE))
     try:
         asyncio.run(serve(ctx, port, open_browser=settings.open_browser_on_start and not args.no_browser,
                           use_tray=not args.no_tray))

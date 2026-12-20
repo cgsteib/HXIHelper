@@ -36,13 +36,13 @@ MODULES = [CraftingModule, FishingModule, EquipmentModule, JobsModule, AreasModu
 
 
 def build_context(paths: AppPaths, settings: Settings, wiki_base: str = WIKI_BASE,
-                  min_delay: float | None = None) -> AppContext:
+                  min_delay: float | None = None, lsb: tuple[str, str] | None = None) -> AppContext:
     user_db = Database(paths.user_db, USER_SCHEMA)
     wiki_db = Database(paths.wiki_db, WIKI_CORE_SCHEMA, attach={"u": paths.user_db})
     client = WikiClient(wiki_base, USER_AGENT,
                         min_delay=settings.min_crawl_delay_seconds if min_delay is None else min_delay)
     ctx = AppContext(paths=paths, settings=settings, wiki_db=wiki_db, user_db=user_db,
-                     user=UserData(user_db), client=client, jobs=JobManager())
+                     user=UserData(user_db), client=client, jobs=JobManager(), lsb=lsb)
     for cls in MODULES:
         module = cls(ctx)
         ctx.modules[module.id] = module

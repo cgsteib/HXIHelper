@@ -15,6 +15,8 @@ from markupsafe import Markup, escape
 
 from .. import FEEDBACK_FORM, FEEDBACK_VERSION_FIELD, __version__
 from ..modules.items import item_url
+from ..modules.mobs.lsb import REPO_URL as LSB_REPO
+from ..modules.mobs.lsb import rate_text, rate_title
 from .sorting import header_link
 
 CTX_KEY = web.AppKey("ctx", object)
@@ -66,6 +68,9 @@ def make_env() -> Environment:
     env.globals["sort_link"] = header_link
     env.globals["feedback_url"] = feedback_url
     env.globals["item_url"] = item_url          # v0.4.2: the Items tab's page for a name
+    env.globals["rate_text"] = rate_text        # v0.4.3: LandSandBoat drop rates
+    env.globals["rate_title"] = rate_title
+    env.globals["lsb_url"] = LSB_REPO
     return env
 
 

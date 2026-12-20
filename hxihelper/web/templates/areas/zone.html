@@ -106,7 +106,10 @@
     </tbody>
   </table>
   {% endfor %}
-  <p class="small muted">Items link to their page on the Items tab. Point at a note (A, L, S…) for what it means.</p>
+  <p class="small muted">Items link to their page on the Items tab. Drop rates are from
+    <a href="{{ lsb_url }}" target="_blank" rel="noopener">LandSandBoat</a>, the open-source server HorizonXI is built on;
+    mobs without them aren't in LandSandBoat (some are HorizonXI's own), and HorizonXI's rates may differ. Point at a rate or
+    a note (A, L, S…) for details.</p>
   {% else %}
   <p class="muted">The wiki lists no monsters here.</p>
   {% endif %}

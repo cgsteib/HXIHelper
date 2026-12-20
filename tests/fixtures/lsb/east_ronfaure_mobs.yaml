@@ -1,0 +1,37 @@
+# Excerpt of LandSandBoat's data/zones/east_ronfaure/mobs.yaml
+templates:
+
+  Bigmouth_Billy:
+    id:         414
+    species:    worm
+    type:       [notorious]
+    loot:
+      drops:
+        - chance: very_common
+          item:   chunk_of_iron_ore
+        - chance: very_rare
+          item:   red_rock
+        - chance: rare
+          one_of: [bronze_sword, moat_carp, copper_ring]
+      steal: chunk_of_gold_ore
+
+  Bomb:
+    id:         490
+    species:    bomb
+    loot:
+      drops:
+        - chance: common
+          item:   pinch_of_bomb_ash
+        - chance: uncommon
+          item:   bomb_arm
+      steal: [pinch_of_bomb_ash, bomb_arm] # audit needed
+
+  Forest_Hare:
+    id:         1500
+    species:    rabbit
+
+spawns:
+  17190913:
+    template: Bomb
+    at:       [1.0, 1.0, 1.0]
+    level:    [8, 10]

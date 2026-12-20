@@ -17,16 +17,19 @@
 <section class="card">
   <h2>Dropped by <span class="muted small">({{ item.drops|length }})</span></h2>
   <table class="data compact client-sort">
-    <thead><tr><th>Mob</th><th>Zone</th><th class="c">Level</th></tr></thead>
+    <thead><tr><th>Mob</th><th>Zone</th><th class="c">Level</th><th class="c" data-sort-type="number">Drop rate</th></tr></thead>
     <tbody>
     {% for d in item.drops %}
       <tr><td><a href="/mobs/{{ d.mob_key|urlq }}">{{ d.mob }}</a>{% if d.kind == 'nm' %} <span class="badge nm">NM</span>{% endif %}
           {% if d.condition %}<div class="small muted">{{ d.condition }}</div>{% endif %}</td>
         <td><a href="/areas/zone/{{ d.zone_title|urlq }}">{{ d.zone_name }}</a></td>
-        <td class="c nowrap">{{ d.level }}</td></tr>
+        <td class="c nowrap">{{ d.level }}</td>
+        <td class="c" data-sort="{{ d.rate.pct if d.rate else -1 }}">{% if d.rate %}<span class="rate" title="{{ rate_title(d.rate) }}">{{ rate_text(d.rate) }}</span>{% else %}<span class="muted" title="LandSandBoat has no drop rate for this mob here (it may be one of HorizonXI's own)">—</span>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>
+  <p class="small muted">Drop rates are from <a href="{{ lsb_url }}" target="_blank" rel="noopener">LandSandBoat</a>, the
+    open-source server HorizonXI is built on; HorizonXI's own mobs and changes may differ.</p>
 </section>
 {% endif %}
 

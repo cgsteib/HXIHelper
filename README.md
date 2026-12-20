@@ -91,13 +91,14 @@ Everything is stored in `%LOCALAPPDATA%\HXIHelper`:
 | `logs\` | Log files, useful if something goes wrong. |
 
 HXIHelper only listens on `127.0.0.1`, so other devices can't reach it. Its only network traffic is
-downloading data (from HXIHelper Resources on Google Drive, or from the wiki if you use Data tools), plus a
+downloading data (from HXIHelper Resources on Google Drive, or from the wiki and [LandSandBoat](https://github.com/LandSandBoat/server)'s drop rates on GitHub if you use Data tools), plus a
 once-a-day check of this repository's Releases page so it can tell you about a new version. It never
 installs updates by itself. **✉ Feedback** opens a Google Form in your browser; HXIHelper sends nothing
 itself. Zone maps on the Areas tab are shown straight from the wiki when you open a zone.
 
 For whoever maintains HXIHelper Resources: the diamond at the right end of the footer opens **Data tools**,
-with **Export wiki data** and **Update from the wiki** (slow, one page every 10 seconds, as the wiki asks).
+with **Export wiki data** and **Update from the wiki** (slow, one page every 10 seconds, as the wiki asks;
+it then downloads LandSandBoat's drop rates, about 60 MB the first time and only changed zones after that).
 
 ## Development
 

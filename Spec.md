@@ -170,7 +170,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.4.2 (the owner asked for the Items tab as the next patch version). The version number changes only when the owner
+- **Versioning:** the app is at version 0.4.3 (drop rates from LandSandBoat, proposed as the next patch version; to be confirmed by the owner). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -776,6 +776,26 @@ their zones, from the HorizonXI wiki.
   by level uses each mob's lowest level.
 - **A mob** (`/mobs/<name>`): one card per instance (its zone, linked), with level, drops, steal,
   family, spawns and notes; drops and steal link as on the zone page.
+- **Drop rates (v0.4.3)** come from [LandSandBoat](https://github.com/LandSandBoat/server), the
+  open-source server HorizonXI is built on. After **Update from the wiki**, a background job
+  (`lsb-drops`) reads the latest commit of its `base` branch; if it is the one already stored, it
+  stops. Otherwise it downloads `sql/item_basic.sql` (item names) and `sql/zone_settings.sql` (zone
+  folders), lists `data/zones/` with the GitHub API, and downloads `mobs.yaml` only for the wiki's
+  zones whose file changed (the first time about 200 files, ~60 MB; only each file's `templates:`
+  block is read and kept). Requests are one at a time.
+  - **Matching:** a zone by its name with case, spaces and punctuation ignored; a mob by the
+    template's `display_name`, then its name, then its name without a `_[…]` or lower-case job tag
+    (`Bomb_blm` → Bomb), best match first; an item by LandSandBoat's short or long name
+    (`pinch_of_bomb_ash` → Bomb Ash). Variants matched equally (e.g. `Bomb_blm` and `Bomb_war`
+    without display names) give the higher rate, marked as varying.
+  - **Rate shown** is the chance per 1000 as a percentage (named chances: always 100%, very common
+    24%, common 15%, uncommon 10%, rare 5%, very rare 1%, super rare 0.5%, ultra rare 0.1%). For a
+    `one_of` group the rate is the group's chance divided among its items; hovering the rate says so.
+  - Mobs LandSandBoat doesn't have (HorizonXI's own) and items it doesn't list for a mob get no
+    rate. Rates appear beside each drop on the zone and mob pages, and in a **Drop rate** column of
+    an item's *Dropped by* table (a dash when there is none). Every page's footer credits
+    LandSandBoat with a link. The tables are in `wiki.db`, so they travel with the export to
+    HXIHelper Resources.
 
 
 ### 5.8 Items (v0.4.2)
@@ -848,6 +868,7 @@ their zones, from the HorizonXI wiki.
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-20 | v0.4.3: drop rates from LandSandBoat beside mob drops on zone and mob pages and in a column on item pages; footer credits LandSandBoat | Owner request. Rates are LandSandBoat's (HorizonXI may differ, and its own mobs have none); only changed zone files are downloaded again |
 | 2026-12-19 | v0.4.2: Items tab and a page per item (drops, steals, fishing, recipes making and using it); mob drops and recipe results and ingredients link to it | Owner request (next patch version). Built from existing data, so nothing new is downloaded |
 | 2026-12-19 | v0.4.1: zone pages get collapsible Maps, Mobs and Fishing panels; a Mobs tab and a page per mob, one instance per zone with its own drops; drops and catches link to HXIHelper's pages when it has them | Owner request (next patch version). Zone pages are downloaded once more, since v0.4.0 didn't keep their monster and fishing tables |
 | 2026-12-19 | v0.4.0: Areas tab: regions (with outposts), nations and other groups, zones with connections, zone information and maps, from Category:Areas and each zone's and region's page | Owner request (next minor version). Maps are shown from the wiki rather than stored, to keep the data file small; Shadowreign and Adoulin zones skipped because the wiki hides them |

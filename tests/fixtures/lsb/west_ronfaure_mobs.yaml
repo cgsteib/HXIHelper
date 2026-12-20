@@ -1,0 +1,22 @@
+# Excerpt of LandSandBoat's data/zones/west_ronfaure/mobs.yaml
+templates:
+
+  Bomb_blm:
+    id:         491
+    display_name: Bomb
+    species:    bomb
+    loot:
+      drops:
+        - chance: rare
+          item:   pinch_of_bomb_ash
+
+  Bomb_war:
+    id:         492
+    species:    bomb
+    loot:
+      drops:
+        - chance: very_rare
+          item:   pinch_of_bomb_ash
+spawns:
+  17191000:
+    template: Bomb_blm

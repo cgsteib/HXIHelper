@@ -28,6 +28,8 @@
 </section>
 {% endfor %}
 
-<p class="small muted">Items link to their page on the Items tab.
+<p class="small muted">Items link to their page on the Items tab. Drop rates are from
+  <a href="{{ lsb_url }}" target="_blank" rel="noopener">LandSandBoat</a>, the open-source server HorizonXI is built on;
+  HorizonXI's own mobs and changes may differ.
   {% if mob.title %}<a href="{{ wiki(mob.title) }}" target="_blank" rel="noopener">{{ mob.name }} on the wiki ↗</a>{% endif %}</p>
 {% endblock %}
