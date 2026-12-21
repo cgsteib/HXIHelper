@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "areas/_mobs.html" as mob_ui %}
 {% block content %}
 <p class="crumbs"><a href="/items">Items</a></p>
 <h1>{{ item.name }}</h1>
@@ -15,7 +16,8 @@
 
 {% if item.drops %}
 <section class="card">
-  <h2>Dropped by <span class="muted small">({{ item.drops|length }})</span></h2>
+  <h2 class="with-tools">Dropped by <span class="muted small">({{ item.drops|length }})</span>
+    {% if item.drops|selectattr('rate')|list %}{{ mob_ui.th_picker() }}{% endif %}</h2>
   <table class="data compact client-sort">
     <thead><tr><th>Mob</th><th>Zone</th><th class="c">Level</th><th class="c" data-sort-type="number">Drop rate</th></tr></thead>
     <tbody>
@@ -24,7 +26,7 @@
           {% if d.condition %}<div class="small muted">{{ d.condition }}</div>{% endif %}</td>
         <td><a href="/areas/zone/{{ d.zone_title|urlq }}">{{ d.zone_name }}</a></td>
         <td class="c nowrap">{{ d.level }}</td>
-        <td class="c" data-sort="{{ d.rate.pct if d.rate else -1 }}">{% if d.rate %}<span class="rate" title="{{ rate_title(d.rate) }}">{{ rate_text(d.rate) }}</span>{% else %}<span class="muted" title="LandSandBoat has no drop rate for this mob here (it may be one of HorizonXI's own)">—</span>{% endif %}</td></tr>
+        <td class="c" data-sort="{{ d.rate.pcts[0] if d.rate else -1 }}">{% if d.rate %}{{ mob_ui.rate(d.rate) }}{% else %}<span class="muted" title="LandSandBoat has no drop rate for this mob here (it may be one of HorizonXI's own)">—</span>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

@@ -8,12 +8,16 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from hxihelper.config import AppPaths, Settings
 from hxihelper.modules.mobs.lsb import (
+    item_pcts,
     mob_names,
     parse_item_names,
     parse_mobs_yaml,
     parse_zone_dirs,
+    pct_text,
+    rate_attrs,
     rate_text,
     rate_title,
+    roll_chance,
 )
 from hxihelper.refresh import start_update
 from hxihelper.web.app import build_context, create_app
@@ -30,16 +34,42 @@ def test_parsers():
     assert dirs == {"westronfaure": "west_ronfaure", "eastronfaure": "east_ronfaure",
                     "kingranperrestomb": "king_ranperres_tomb"}
     mobs = parse_mobs_yaml((FIX / "east_ronfaure_mobs.yaml").read_text(encoding="utf-8"))
-    assert [m["template"] for m in mobs] == ["Bigmouth_Billy", "Bomb"]          # Forest_Hare drops nothing
+    assert [m["template"] for m in mobs] == ["Bigmouth_Billy", "Bomb", "Mad_Sheep"]   # Forest_Hare drops nothing
     billy = mobs[0]["drops"]
-    assert billy[0] == {"item": "chunk_of_iron_ore", "permille": 240, "shared": 1}
-    assert billy[2:] == [{"item": i, "permille": 50, "shared": 3} for i in ("bronze_sword", "moat_carp", "copper_ring")]
+    assert billy[0] == {"item": "chunk_of_iron_ore", "permille": 240, "share": 1.0, "group": 1}
+    assert billy[2:] == [{"item": i, "permille": 50, "share": 1 / 3, "group": 3}
+                         for i in ("bronze_sword", "moat_carp", "copper_ring")]
+    # A number is a percentage; a one_of map gives shares in percent.
+    assert mobs[1]["drops"][2:] == [{"item": "red_rock", "permille": 60, "share": 0.75, "group": 2},
+                                    {"item": "chunk_of_gold_ore", "permille": 60, "share": 0.25, "group": 2}]
+    # 'nothing' takes its share of the roll but isn't listed.
+    assert mobs[2]["drops"] == [{"item": "copper_ring", "permille": 125, "share": 1.0, "group": 1},
+                                {"item": "moat_carp", "permille": 1000, "share": 0.5, "group": 2}]
     assert mob_names("Bigmouth_Billy", {}) == ["Bigmouth_Billy"]
     assert mob_names("Bomb_war", {}) == ["Bomb_war", "Bomb"]
     assert mob_names("Mouse_Bat_Ronf", {"display_name": "Mouse_Bat"}) == ["Mouse_Bat", "Mouse_Bat_Ronf"]
-    assert rate_text({"pct": 24.0}) == "24%" and rate_text({"pct": 5 / 3}) == "1.7%" and rate_text({"pct": 0.1}) == "0.1%"
-    assert rate_title({"pct": 15.0, "permille": 150, "shared": 1}) == "Drop rate from LandSandBoat: Common (15%)"
-    assert "One of 3 items sharing a 5% chance" in rate_title({"pct": 5 / 3, "permille": 50, "shared": 3})
+
+
+def test_treasure_hunter():
+    # LandSandBoat's table: named chances at TH0 are themselves; a chance between them uses its bracket's.
+    assert [roll_chance(p) for p in (240, 150, 100, 50, 10, 5, 1)] == [2400, 1500, 1000, 500, 100, 50, 10]
+    assert roll_chance(60) == 500 and roll_chance(125) == 1000 and roll_chance(3) == 10
+    assert roll_chance(150, 1) == 3000 and roll_chance(240, 14) == 8000 and roll_chance(1, 4) == 40
+    assert roll_chance(1000, 14) == 10000 and roll_chance(0, 14) == 0 and roll_chance(50, 99) == 2000
+    pcts = item_pcts(50, 1 / 3)
+    assert len(pcts) == 5 and abs(pcts[0] - 5 / 3) < 1e-9 and abs(pcts[4] - 8 / 3) < 1e-9
+    assert [pct_text(p) for p in (24, 42.5, 5 / 3, 0.35, 0.1, 66.66, 100)] == \
+        ["24%", "42.5%", "1.7%", "0.35%", "0.1%", "66.7%", "100%"]
+    r = {"pcts": item_pcts(150, 1.0), "permille": 150, "share": 1.0, "group": 1}
+    assert rate_text(r) == "15%" and rate_text(r, 3) == "42.5%"
+    assert rate_title(r).startswith("Drop rate from LandSandBoat: Common (15%). Treasure Hunter")
+    r = {"pcts": item_pcts(50, 1 / 3), "permille": 50, "share": 1 / 3, "group": 3}
+    assert "One of 3 sharing a rare (5%) roll" in rate_title(r)
+    r = {"pcts": item_pcts(60, 0.75), "permille": 60, "share": 0.75, "group": 2}
+    assert "A 75% share of a 6% roll" in rate_title(r) and rate_text(r) == "3.8%"
+    r = {"pcts": item_pcts(1000, 0.5), "permille": 1000, "share": 0.5, "group": 2}
+    assert "Treasure Hunter" not in rate_title(r) and rate_text(r, 4) == "50%"
+    assert rate_attrs(r).startswith('data-th-text="50%|50%|')
 
 
 class FakeGitHub:
@@ -101,11 +131,13 @@ def test_drop_rates(tmp_path):
             # The footer credits LandSandBoat on every page.
             assert 'drop rates from <a href="https://github.com/LandSandBoat/server"' in text
             billy = text.split('href="/mobs/bigmouth%20billy"')[1].split("</tr>")[0]
-            assert 'title="Drop rate from LandSandBoat: Very rare (1%)">1%</span>' in billy        # Red Rock
-            assert 'One of 3 items sharing a 5% chance">1.7%</span>' in billy                     # Bronze Sword, Moat Carp
+            assert 'title="Drop rate from LandSandBoat: Very rare (1%).' in billy                  # Red Rock
+            assert 'One of 3 sharing a rare (5%) roll.' in billy                                   # Bronze Sword, Moat Carp
+            assert '>1.7%</span>' in billy and 'data-th-text="1.7%|2%|2.3%|2.5%|2.7%"' in billy
             assert billy.count(">1.7%</span>") == 2      # the wiki doesn't list Copper Ring for Billy, so it isn't shown
             bomb = text.split('href="/mobs/bomb"')[1].split("</tr>")[0]
-            assert 'Common (15%)">15%</span>' in bomb and 'Uncommon (10%)">10%</span>' in bomb
+            assert 'Common (15%).' in bomb and '>15%</span>' in bomb and '>10%</span>' in bomb
+            assert "data-th-pick" in text and '<option value="4">TH4</option>' in text and 'value="5"' not in text
             hare = text.split('href="/mobs/forest%20hare"')[1].split("</tr>")[0]
             assert 'class="rate"' not in hare
 
@@ -117,7 +149,7 @@ def test_drop_rates(tmp_path):
 
             # The item page has a Drop rate column, with a dash where LandSandBoat has nothing.
             text = await (await client.get("/items/bomb%20ash")).text()
-            assert "<th class=\"c\" data-sort-type=\"number\">Drop rate</th>" in text
+            assert "<th class=\"c\" data-sort-type=\"number\">Drop rate</th>" in text and "data-th-pick" in text
             assert 'data-sort="15.0"' in text and 'data-sort="5.0"' in text
             text = await (await client.get("/items/moat%20carp")).text()
             assert ">1.7%</span>" in text

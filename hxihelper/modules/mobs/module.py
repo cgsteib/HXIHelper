@@ -124,10 +124,10 @@ class MobsModule(Module):
                 "what": "mob", "hint": "Mobs come from the zone pages; they may still be downloading."},
                 note_key=f"mob:{key}", note_title=f"Mob: {key}", status=404)
         links = {d["name"]: item_url(d["name"]) for i in mob["instances"] for d in i["drops"] + i["steal"]}
-        await areas.attach_rates([(i["zone_title"], i) for i in mob["instances"]])
+        has_rates = await areas.attach_rates([(i["zone_title"], i) for i in mob["instances"]])
         for i in mob["instances"]:
             if i.get("spawn_map"):
                 i["spawn_map_src"] = areas.image_url(i["spawn_map"])
         return await render(request, "mobs/mob.html", {
-            "mob": mob, "links": links, "wiki": self.ctx.client.url_for, "notes_legend": NOTES_LEGEND,
+            "mob": mob, "has_rates": has_rates, "links": links, "wiki": self.ctx.client.url_for, "notes_legend": NOTES_LEGEND,
         }, note_key=f"mob:{key}", note_title=f"Mob: {mob['name']}", page_title=mob["name"])

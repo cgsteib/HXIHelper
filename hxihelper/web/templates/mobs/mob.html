@@ -7,6 +7,7 @@
   {% if mob.nm %}<span class="badge nm">Notorious monster</span>{% endif %}
   <span class="badge">{{ mob.instances|length }} {{ 'place' if mob.instances|length == 1 else 'places' }}</span>
 </p>
+{% if has_rates %}<div class="th-bar">{{ mob_ui.th_picker() }}</div>{% endif %}
 
 {% for i in mob.instances %}
 <section class="card mob-instance">

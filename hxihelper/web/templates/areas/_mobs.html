@@ -4,7 +4,7 @@
 {%- if links.get(d.name) %}<a href="{{ links[d.name] }}">{{ d.name }}</a>
 {%- elif d.title %}<a href="{{ wiki(d.title) }}" target="_blank" rel="noopener" class="wiki-link">{{ d.name }}</a>
 {%- else %}{{ d.name }}{% endif %}
-{%- if d.rate %} <span class="rate" title="{{ rate_title(d.rate) }}">{{ rate_text(d.rate) }}</span>{% endif %}
+{%- if d.rate %} {{ rate(d.rate) }}{% endif %}
 {%- if not loop.last %}<br>{% endif %}
 {%- else %}<span class="muted">—</span>{%- endfor -%}
 {%- endmacro %}
@@ -19,4 +19,17 @@
 {% macro spawns(m) -%}
 {%- if m.spawn_map_src %}<a href="{{ m.spawn_map_src }}" target="_blank" rel="noopener">Spawn map ↗</a>{% if m.spawns %} · {% endif %}{% endif -%}
 {{ m.spawns }}
+{%- endmacro %}
+
+{# A drop rate that follows the page's Treasure Hunter choice (v0.4.4). #}
+{% macro rate(r) -%}
+<span class="rate" title="{{ rate_title(r) }}" {{ rate_attrs(r)|safe }}>{{ rate_text(r) }}</span>
+{%- endmacro %}
+
+{# Chooses the Treasure Hunter level for every drop rate on the page; remembered in this browser. #}
+{% macro th_picker() -%}
+<label class="th-pick" title="Drop rates at this Treasure Hunter level, by LandSandBoat's table">Treasure Hunter
+  <select data-th-pick>
+    {% for th in range(th_max + 1) %}<option value="{{ th }}">TH{{ th }}{{ ' (none)' if th == 0 }}</option>{% endfor %}
+  </select></label>
 {%- endmacro %}

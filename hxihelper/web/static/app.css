@@ -462,3 +462,9 @@ a.plain-link:hover { text-decoration: underline; }
 /* Drop rates (v0.4.3) */
 .rate { display: inline-block; font-size: .78rem; padding: 0 .35rem; border-radius: 999px; background: var(--row-alt);
   border: 1px solid var(--line); color: var(--muted); white-space: nowrap; cursor: help; }
+.rate.th-on { background: var(--accent-soft, #e6ecf5); color: var(--accent, #2c4a7c); border-color: currentColor; }
+.th-bar { display: flex; justify-content: flex-end; margin: .25rem 0 .5rem; }
+.th-pick { font-size: .85rem; color: var(--muted); display: inline-flex; gap: .4rem; align-items: center; font-weight: normal; }
+.th-pick select { font-size: .85rem; padding: .1rem .3rem; }
+h2.with-tools { display: flex; align-items: baseline; gap: .5rem; }
+h2.with-tools .th-pick { margin-left: auto; text-transform: none; letter-spacing: normal; }

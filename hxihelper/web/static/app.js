@@ -272,4 +272,29 @@
     });
   });
 
+  // Treasure Hunter (v0.4.4): every drop rate on the page follows the chosen level, remembered in
+  // this browser. Each rate carries its text and number for TH0 to TH4 (HorizonXI's highest).
+  const thPicks = document.querySelectorAll("select[data-th-pick]");
+  if (thPicks.length) {
+    const TH_KEY = "hxihelper.th";
+    const readTh = () => { try { return parseInt(localStorage.getItem(TH_KEY) || "0", 10) || 0; } catch (e) { return 0; } };
+    const applyTh = (th) => {
+      thPicks.forEach((s) => { s.value = String(th); });
+      document.querySelectorAll(".rate[data-th-text]").forEach((el) => {
+        const texts = el.dataset.thText.split("|");
+        const pcts = el.dataset.thPct.split(",");
+        el.textContent = texts[th] !== undefined ? texts[th] : texts[0];
+        el.classList.toggle("th-on", th > 0);
+        const cell = el.closest("td[data-sort]");
+        if (cell && pcts[th] !== undefined) cell.dataset.sort = pcts[th];
+      });
+    };
+    thPicks.forEach((s) => s.addEventListener("change", () => {
+      const th = parseInt(s.value, 10) || 0;
+      try { localStorage.setItem(TH_KEY, String(th)); } catch (e) { /* not kept; still applied */ }
+      applyTh(th);
+    }));
+    applyTh(Math.min(readTh(), thPicks[0].options.length - 1));
+  }
+
 })();

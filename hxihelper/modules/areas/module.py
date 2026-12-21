@@ -204,7 +204,7 @@ class AreasModule(Module):
         links = {d["name"]: item_url(d["name"]) for m in mobs for d in (m.get("drops") or []) + (m.get("steal") or [])}
         catches = [f["name"] for f in zone.get("fishing") or []]
         catch_links = {n: item_url(n) for n in catches} | await self.fish_links(catches)
-        await self.attach_rates([(title, m) for m in mobs])
+        has_rates = await self.attach_rates([(title, m) for m in mobs])
         for m in mobs:
             m["key"] = mob_key(m["name"])
             if m.get("spawn_map"):
@@ -213,20 +213,21 @@ class AreasModule(Module):
         mob_groups = [{"kind": k, "label": label, "mobs": [m for m in mobs if m["kind"] == k]} for k, label in kinds]
         return await render(request, "areas/zone.html", {
             "zone": zone, "delay": int(self.ctx.client.delay), "mob_groups": [g for g in mob_groups if g["mobs"]],
-            "mob_total": len(mobs), "links": links, "catch_links": catch_links, "wiki": self.ctx.client.url_for,
+            "mob_total": len(mobs), "has_rates": has_rates, "links": links, "catch_links": catch_links, "wiki": self.ctx.client.url_for,
             "notes_legend": NOTES_LEGEND, "old_zone": zone["downloaded"] and zone.get("v", 1) < ZONE_PARSER_VERSION,
         }, note_key=f"zone:{title}", note_title=f"Zone: {zone['name']}", page_title=zone["name"])
 
-    async def attach_rates(self, rows: list[tuple[str, dict]]) -> None:
+    async def attach_rates(self, rows: list[tuple[str, dict]]) -> bool:
         """Give each drop of each (zone title, mob row) its LandSandBoat drop rate, when there is one."""
         mobs = self.ctx.module("mobs")
         if not mobs or not rows:
-            return
+            return False
         rates = await mobs.drop_rates(sorted({(z, m["name"]) for z, m in rows}))
         for zone_title, m in rows:
             found = rates.get((zone_title, m["name"])) or {}
             for d in m.get("drops") or []:
                 d["rate"] = found.get(norm(d["name"]))
+        return any(d.get("rate") for _, m in rows for d in m.get("drops") or [])
 
     async def fish_links(self, names: list[str]) -> dict[str, str]:
         """{name: page on the Fishing tab} for the names that are fish HXIHelper has."""

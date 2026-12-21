@@ -170,7 +170,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.4.3 (drop rates from LandSandBoat, proposed as the next patch version; to be confirmed by the owner). The version number changes only when the owner
+- **Versioning:** the app is at version 0.4.4 (the owner approved it for the Treasure Hunter selector, the next patch version). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -788,9 +788,21 @@ their zones, from the HorizonXI wiki.
     (`Bomb_blm` → Bomb), best match first; an item by LandSandBoat's short or long name
     (`pinch_of_bomb_ash` → Bomb Ash). Variants matched equally (e.g. `Bomb_blm` and `Bomb_war`
     without display names) give the higher rate, marked as varying.
-  - **Rate shown** is the chance per 1000 as a percentage (named chances: always 100%, very common
-    24%, common 15%, uncommon 10%, rare 5%, very rare 1%, super rare 0.5%, ultra rare 0.1%). For a
-    `one_of` group the rate is the group's chance divided among its items; hovering the rate says so.
+  - **Rate shown:** a roll's `chance` is a name (always 100%, very common 24%, common 15%, uncommon
+    10%, rare 5%, very rare 1%, super rare 0.5%, ultra rare 0.1%) or a number, which is a percentage.
+    A `one_of` roll gives one of its members: evenly for a list, by the given percentages for a map;
+    `nothing` takes its share but isn't listed. An item's rate is the roll's chance times its share;
+    hovering the rate says how it was worked out.
+  - **Treasure Hunter (v0.4.4):** the zone page's Mobs panel, the mob page and the item page's
+    *Dropped by* table have a **Treasure Hunter** selector (TH0–TH4: HorizonXI's Treasure Hunter goes
+    no higher, though LandSandBoat's table runs to TH14). Every rate on the page shows
+    the chance at that level, worked out as LandSandBoat does (`scripts/combat/basic/treasure_hunter.lua`):
+    the roll's base chance falls in a bracket (very common … ultra rare) and the level picks the
+    chance from its table; a 100% roll is unaffected. Even at TH0 a chance between the named ones
+    is used as its bracket's (6% → 5%). The choice is remembered in the browser and applies on every
+    page; rates shown at TH1 or above are highlighted. The item page's column sorts by the shown rate.
+  - v0.4.4 corrects v0.4.3, which read a numeric chance as out of 1000 and skipped `one_of` maps; its
+    tables are replaced, so the next **Update from the wiki** reads every zone file again.
   - Mobs LandSandBoat doesn't have (HorizonXI's own) and items it doesn't list for a mob get no
     rate. Rates appear beside each drop on the zone and mob pages, and in a **Drop rate** column of
     an item's *Dropped by* table (a dash when there is none). Every page's footer credits
@@ -868,6 +880,7 @@ their zones, from the HorizonXI wiki.
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-20 | v0.4.4: Treasure Hunter selector (TH0–TH4, HorizonXI's limit) for drop rates on zone, mob and item pages, using LandSandBoat's TH table; numeric chances and one_of shares read correctly | Owner request. Rates are worked out in the page from each roll's base chance, so no extra data is needed; the fix replaces v0.4.3's tables, so zone files are read again once |
 | 2026-12-20 | v0.4.3: drop rates from LandSandBoat beside mob drops on zone and mob pages and in a column on item pages; footer credits LandSandBoat | Owner request. Rates are LandSandBoat's (HorizonXI may differ, and its own mobs have none); only changed zone files are downloaded again |
 | 2026-12-19 | v0.4.2: Items tab and a page per item (drops, steals, fishing, recipes making and using it); mob drops and recipe results and ingredients link to it | Owner request (next patch version). Built from existing data, so nothing new is downloaded |
 | 2026-12-19 | v0.4.1: zone pages get collapsible Maps, Mobs and Fishing panels; a Mobs tab and a page per mob, one instance per zone with its own drops; drops and catches link to HXIHelper's pages when it has them | Owner request (next patch version). Zone pages are downloaded once more, since v0.4.0 didn't keep their monster and fishing tables |

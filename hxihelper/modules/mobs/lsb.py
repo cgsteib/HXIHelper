@@ -84,19 +84,37 @@ def mob_names(template: str, info: dict) -> list[str]:
 
 
 def _chance(value) -> int | None:
+    """A roll's chance out of 1000: a name from data/enums/drop_rate.yaml, or a number, which LandSandBoat
+    reads as a percentage (``chance: 6`` is 6%)."""
+    if isinstance(value, bool):
+        return None
     if isinstance(value, (int, float)):
-        return int(value)
+        return max(0, min(1000, round(value * 10)))
     if isinstance(value, str):
         if value in CHANCES:
             return CHANCES[value]
-        if value.isdigit():
-            return int(value)
+        try:
+            return _chance(float(value))
+        except ValueError:
+            return None
     return None
 
 
+def _one_of(value) -> list[tuple[str, float]]:
+    """A one_of's members and each one's share of the roll: a list shares it evenly, a map gives
+    percentages. 'nothing' takes its share but isn't an item."""
+    if isinstance(value, list):
+        names = [str(i) for i in value if isinstance(i, str)]
+        return [(n, 1 / len(names)) for n in names] if names else []
+    if isinstance(value, dict):
+        return [(str(n), float(pct) / 100) for n, pct in value.items() if isinstance(pct, (int, float))]
+    return []
+
+
 def parse_mobs_yaml(text: str) -> list[dict]:
-    """[{template, names: [...], drops: [{item, permille, shared}]}] for every mob with drops.
-    'shared' > 1 means one of that many items drops, together, at 'permille'."""
+    """[{template, names: [...], drops: [{item, permille, share, group}]}] for every mob with drops.
+    'permille' is the roll's chance; a one_of roll ('group' members, 'nothing' included) gives this
+    item 'share' of it."""
     block = _templates_text(text)
     if not block:
         return []
@@ -106,35 +124,97 @@ def parse_mobs_yaml(text: str) -> list[dict]:
         info = info or {}
         drops = []
         for entry in ((info.get("loot") or {}).get("drops") or []):
+            if not isinstance(entry, dict):
+                continue
             permille = _chance(entry.get("chance"))
             if permille is None:
                 continue
             if "item" in entry:
-                drops.append({"item": str(entry["item"]), "permille": permille, "shared": 1})
-            elif isinstance(entry.get("one_of"), list):
-                items = [str(i) for i in entry["one_of"] if isinstance(i, str)]
-                drops.extend({"item": i, "permille": permille, "shared": len(items)} for i in items)
+                drops.append({"item": str(entry["item"]), "permille": permille, "share": 1.0, "group": 1})
+            else:
+                members = _one_of(entry.get("one_of"))
+                drops.extend({"item": n, "permille": permille, "share": share, "group": len(members)}
+                             for n, share in members if n != "nothing")
         if drops:
             out.append({"template": str(template), "names": mob_names(str(template), info), "drops": drops})
     return out
 
 
-def rate_text(rate: dict | None) -> str:
-    """24.0 -> '24%', 1.6667 -> '1.7%', 0.1 -> '0.1%'."""
-    if not rate:
-        return ""
-    pct = rate["pct"]
-    return f"{pct:.0f}%" if pct >= 10 or float(pct).is_integer() else f"{pct:.1f}%"
+# scripts/combat/basic/treasure_hunter.lua: a roll's chance (out of 10000) falls in a bracket by its
+# base chance, and the Treasure Hunter level picks the chance used. Rolls of 100% are unaffected.
+# LandSandBoat's table goes to TH14, but on HorizonXI Treasure Hunter only reaches TH4, so HXIHelper
+# offers TH0 to TH4.
+TH_MAX = 4
+TH_BRACKETS = (2400, 1500, 1000, 500, 100, 50, 0)
+TH_TABLE = (
+    (2400, 1500, 1000, 500, 100, 50, 10),
+    (4800, 3000, 1200, 600, 150, 75, 20),
+    (5600, 4000, 1500, 700, 200, 100, 30),
+    (6000, 4250, 1650, 750, 225, 120, 35),
+    (6400, 4500, 1800, 800, 250, 140, 40),
+    (6666, 4750, 1900, 850, 300, 160, 45),
+    (6800, 5000, 2000, 900, 350, 180, 50),
+    (6900, 5250, 2100, 950, 400, 200, 60),
+    (7050, 5500, 2250, 1050, 475, 230, 70),
+    (7200, 5750, 2400, 1150, 550, 260, 80),
+    (7350, 6000, 2650, 1250, 650, 300, 90),
+    (7400, 6250, 2800, 1350, 750, 350, 100),
+    (7600, 6500, 2950, 1550, 825, 400, 115),
+    (7800, 6750, 3100, 1750, 900, 450, 130),
+    (8000, 7000, 3250, 2000, 1000, 500, 150),
+)
+
+
+def roll_chance(permille: int, th: int = 0) -> int:
+    """A roll's chance out of 10000 at a Treasure Hunter level, as LandSandBoat works it out. Even at
+    TH0 a chance between the named ones becomes its bracket's (6% is used as 5%)."""
+    rate = max(0, min(10000, permille * 10))
+    if rate in (0, 10000):
+        return rate
+    bracket = next(i for i, low in enumerate(TH_BRACKETS) if rate >= low)
+    return TH_TABLE[max(0, min(len(TH_TABLE) - 1, th))][bracket]
+
+
+def item_pcts(permille: int, share: float) -> list[float]:
+    """This item's chance in %, at TH0 to TH_MAX."""
+    return [roll_chance(permille, th) / 100 * share for th in range(TH_MAX + 1)]
+
+
+def pct_text(pct: float) -> str:
+    """24.0 -> '24%', 42.5 -> '42.5%', 5/3 -> '1.7%', 0.35 -> '0.35%'."""
+    digits = 1 if pct >= 1 else 2
+    text = f"{pct:.{digits}f}".rstrip("0").rstrip(".")
+    return (text if text != "0" else f"{pct:.2g}") + "%"
+
+
+def rate_text(rate: dict | None, th: int = 0) -> str:
+    return pct_text(rate["pcts"][th]) if rate else ""
 
 
 def rate_title(rate: dict | None) -> str:
+    """What the rate is, for hovering over it."""
     if not rate:
         return ""
     words = {v: k.replace("_", " ") for k, v in CHANCES.items()}
-    chance = f"{rate['permille'] / 10:g}%"
+    chance = pct_text(rate["permille"] / 10)
     label = words.get(rate["permille"])
-    text = (f"One of {rate['shared']} items sharing a {chance} chance" if rate["shared"] > 1
-            else f"{label.capitalize()} ({chance})" if label else chance)
+    roll = f"{label} ({chance})" if label else chance
+    if rate["group"] > 1:
+        text = (f"one of {rate['group']} sharing a {roll} roll" if abs(rate["share"] * rate["group"] - 1) < 1e-6
+                else f"a {pct_text(rate['share'] * 100)} share of a {roll} roll")
+    else:
+        text = roll
+    text = "Drop rate from LandSandBoat: " + text[0].upper() + text[1:]
+    if rate["permille"] < 1000:
+        text += ". Treasure Hunter raises the roll by LandSandBoat's table"
     if rate.get("varies"):
-        text += "; this mob's variants have different chances, so this is the best of them"
-    return "Drop rate from LandSandBoat: " + text
+        text += ". This mob's variants have different chances; this is the best of them"
+    return text + "."
+
+
+def rate_attrs(rate: dict | None) -> str:
+    """data- attributes that let the page switch the rate to another Treasure Hunter level."""
+    if not rate:
+        return ""
+    return (f'data-th-text="{"|".join(pct_text(p) for p in rate["pcts"])}" '
+            f'data-th-pct="{",".join(f"{p:.4g}" for p in rate["pcts"])}"')

@@ -92,6 +92,7 @@
     <span class="muted small">{% if mob_total %}{% for g in mob_groups %}{{ g.mobs|length }} {{ g.label|lower if g.mobs|length != 1 else g.label[:-1]|lower }}{{ " · " if not loop.last }}{% endfor %}{% else %}none listed{% endif %}</span></summary>
   <div class="weapon-body">
   {% if mob_total %}
+  {% if has_rates %}<div class="th-bar">{{ mob_ui.th_picker() }}</div>{% endif %}
   {% for g in mob_groups %}
   <h3>{{ g.label }}</h3>
   <table class="data compact client-sort zone-mobs">

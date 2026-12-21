@@ -24,11 +24,25 @@ templates:
           item:   pinch_of_bomb_ash
         - chance: uncommon
           item:   bomb_arm
+        - chance: 6
+          one_of:
+            red_rock:          75
+            chunk_of_gold_ore: 25
       steal: [pinch_of_bomb_ash, bomb_arm] # audit needed
 
   Forest_Hare:
     id:         1500
     species:    rabbit
+
+  Mad_Sheep:
+    id:         1600
+    species:    sheep
+    loot:
+      drops:
+        - chance: 12.5
+          item:   copper_ring
+        - chance: always
+          one_of: [moat_carp, nothing]
 
 spawns:
   17190913:
