@@ -468,3 +468,22 @@ a.plain-link:hover { text-decoration: underline; }
 .th-pick select { font-size: .85rem; padding: .1rem .3rem; }
 h2.with-tools { display: flex; align-items: baseline; gap: .5rem; }
 h2.with-tools .th-pick { margin-left: auto; text-transform: none; letter-spacing: normal; }
+
+/* Gearsets by job on the profile page (v0.4.5) */
+.gs-group > summary { gap: .6rem; }
+.gs-group > summary .gs-job { min-width: 2.6rem; }
+.gs-group .gs-row { grid-template-columns: minmax(0, 1fr) 6.5rem; }
+
+/* Suggest available gear and Gear targets windows (v0.4.5) */
+.gs-dialog .menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; text-align: left; width: 100%; }
+.targets-dialog { width: min(62rem, 95vw); }
+.target-slots { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0; }
+.target-list { max-height: 60vh; overflow: auto; }
+.target-table td { vertical-align: top; }
+.target-owned td:first-child a { font-weight: 600; }
+.badge.own { margin-left: .3rem; background: #e8f3ea; color: #2f6b3b; border-color: #b8d9bf; white-space: nowrap; }
+
+/* The owned gear for the chosen slot scrolls (v0.4.5): about eight rows show. */
+.gear-scroll { max-height: 17rem; overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid var(--line); }
+.gear-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.add-gear .picker-list { max-height: 14rem; }

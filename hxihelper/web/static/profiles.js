@@ -82,6 +82,24 @@
       }
     });
 
+    // Gearsets by job (v0.4.5): which job panels are open is remembered for this profile in this
+    // browser. A job's panel opens when you come back from one of its gearsets.
+    const groups = document.querySelectorAll("details.gs-group");
+    if (groups.length) {
+      const key = "hxihelper.gs-open." + base;
+      let open = null;
+      try { open = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { open = null; }
+      const from = (document.referrer.match(/\/gearset\/(\d+)/) || [])[1];
+      groups.forEach((d) => {
+        const own = from && d.querySelector('a[href$="/gearset/' + from + '"]');
+        if (own || (Array.isArray(open) && open.includes(d.dataset.gsJob))) d.open = true;
+        d.addEventListener("toggle", () => {
+          const now = Array.from(groups).filter((g) => g.open).map((g) => g.dataset.gsJob);
+          try { localStorage.setItem(key, JSON.stringify(now)); } catch (e) { /* not kept */ }
+        });
+      });
+    }
+
     // Race and sex (v0.3.1): saved as soon as it's changed.
     const raceSelect = document.getElementById("race-select");
     if (raceSelect) {
@@ -387,10 +405,123 @@
       result.hidden = true;
       showWsInfo();
     }
+    // v0.4.5: "Suggest available gear" and "Gear targets" open windows. A choice in the suggestion
+    // window closes it and runs as the panel's buttons used to.
+    const targets = document.getElementById("targets-dialog");
+    let targetKind = null;
+    let targetQuery = "";                 // extra query for a weapon skill: &category=…&ws=…
+    let targetOptions = null;             // weapon types and their weapon skills, loaded once
+    const tType = targets.querySelector(".target-ws-type");
+    const tWs = targets.querySelector(".target-ws-name");
+    const tInfo = targets.querySelector(".target-ws-info");
+    const tCurrentType = () => targetOptions.types.find((t) => t.category === tType.value);
+    const tCurrentWs = () => { const t = tCurrentType(); return t && t.weapon_skills.find((w) => w.name === tWs.value); };
+    function tShowWsInfo() {
+      const ws = tCurrentWs();
+      if (!ws) { tInfo.innerHTML = ""; return; }
+      tInfo.innerHTML = `<p><strong>${esc(ws.name)}</strong>: ${esc(ws.description)} <span class="muted">Modifiers: ${esc(ws.modifiers.join(", ") || "none listed")}</span></p>` +
+        (ws.notes.length ? `<p class="warn-text">${esc(ws.notes.join("; "))}.</p>` : "");
+    }
+    function tFillWs() {
+      const t = tCurrentType();
+      tWs.innerHTML = t.weapon_skills.map((w) =>
+        `<option value="${esc(w.name)}">${esc(w.name)}${w.usable && !w.notes.length ? "" : " (" + esc(w.notes[0] || "") + ")"}</option>`).join("");
+      const firstUsable = t.weapon_skills.slice().reverse().find((w) => w.usable && !w.notes.some((n) => n.startsWith("needs skill")));
+      if (firstUsable) tWs.value = firstUsable.name;
+      tShowWsInfo();
+    }
+    tType.addEventListener("change", tFillWs);
+    tWs.addEventListener("change", tShowWsInfo);
+    const targetStep = (name) => targets.querySelectorAll(".targets-step").forEach((st) => { st.hidden = st.dataset.step !== name; });
+    function renderTargets(data) {
+      targets.querySelector(".target-heading").textContent =
+        `${data.ws ? data.ws.name + " (" + data.ws.weapon + ")" : data.label} · ${data.slot} · ${data.job_name} level ${data.level}`;
+      targets.querySelector(".target-weights").textContent =
+        `Score: ${data.weights.join(", ")}. ` + (data.total > data.items.length
+          ? `The best ${data.items.length} of ${data.total} pieces that help.` : `${data.total} piece${data.total === 1 ? "" : "s"} help.`);
+      const noteEl = targets.querySelector(".target-note");
+      const notes = [data.note].concat(data.ws ? data.ws.notes : []).filter(Boolean);
+      noteEl.hidden = !notes.length;
+      noteEl.textContent = notes.join(" · ");
+      const list = targets.querySelector(".target-list");
+      if (!data.items.length) {
+        list.innerHTML = `<p class="muted">No ${esc(data.slot.toLowerCase())} gear a ${esc(data.job_name)} can equip at level ${data.level} helps ${esc(data.kind === "ws" ? data.label : data.kind === "pdt" ? "PDT" : data.label.toLowerCase())}.</p>`;
+        return;
+      }
+      list.innerHTML = `<div class="scroll-x"><table class="data compact target-table">
+        <thead><tr><th>Item</th><th class="c">Lv.</th><th class="c">Score</th><th>What counts</th><th>All stats</th><th></th></tr></thead>
+        <tbody>${data.items.map((it) => `<tr${it.owned ? ' class="target-owned"' : ""}>
+          <td><a href="${esc(it.page)}">${esc(it.name)}</a>
+            ${it.in_set ? '<span class="badge own">in this set</span>' : it.owned ? '<span class="badge own">owned</span>' : ""}</td>
+          <td class="c nowrap">${it.level != null ? it.level : "—"}</td>
+          <td class="c"><strong>${it.score}</strong></td>
+          <td class="small">${esc(it.adds.join(", "))}</td>
+          <td class="small muted">${esc(it.stats || "")}</td>
+          <td class="nowrap"><a href="${esc(it.wiki)}" target="_blank" rel="noopener" title="${esc(it.name)} on the HorizonXI wiki">Wiki ↗</a></td>
+        </tr>`).join("")}</tbody></table></div>`;
+    }
+    targets.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === "target-kind") {
+        targetKind = btn.dataset.kind;
+        targetQuery = "";
+        const name = btn.querySelector("strong").textContent;
+        targets.querySelector(".target-label").textContent = name === "PDT" ? name : name.toLowerCase();
+        targets.querySelector(".target-slot-back").dataset.to = "kind";
+        targetStep("slot");
+      } else if (action === "target-ws-start") {
+        targetStep("ws");
+        if (!targetOptions) {
+          tInfo.textContent = "Loading…";
+          fetch(`/api/gearsets/${gid}/ws-options`).then((r) => r.json()).then((data) => {
+            targetOptions = data;
+            if (!data.types.length) {
+              tInfo.innerHTML = '<p class="muted">No weapons are known for this job yet. Click ⟳ Update to download the job pages.</p>';
+              return;
+            }
+            tType.innerHTML = data.types.map((t) =>
+              `<option value="${esc(t.category)}">${esc(t.skill)} (rank ${esc(t.rank || "?")})</option>`).join("");
+            tFillWs();
+          });
+        }
+      } else if (action === "target-ws-next") {
+        const ws = targetOptions && tCurrentWs();
+        if (!ws) return;
+        targetKind = "ws";
+        targetQuery = `&category=${encodeURIComponent(tType.value)}&ws=${encodeURIComponent(ws.name)}`;
+        targets.querySelector(".target-label").textContent = ws.name;
+        targets.querySelector(".target-slot-back").dataset.to = "ws";
+        targetStep("slot");
+      } else if (action === "target-back") {
+        targetStep(btn.dataset.to);
+      } else if (action === "target-slot") {
+        targetStep("result");
+        targets.querySelector(".target-heading").textContent = "Looking…";
+        targets.querySelector(".target-weights").textContent = "";
+        targets.querySelector(".target-list").innerHTML = "";
+        targets.querySelector(".target-note").hidden = true;
+        fetch(`/api/gearsets/${gid}/targets/${targetKind}?slot=${encodeURIComponent(btn.dataset.slot)}${targetQuery}`)
+          .then((r) => (r.ok ? r.json() : r.text().then((t) => { throw new Error(t); })))
+          .then(renderTargets)
+          .catch((err) => { targets.querySelector(".target-heading").textContent = err.message; });
+      }
+    });
+    targets.addEventListener("close", () => targetStep("kind"));
+
     autogen.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-action]");
       if (!btn) return;
       const action = btn.dataset.action;
+      if (action === "open-dialog") {
+        const dlg = document.getElementById(btn.dataset.dialog);
+        if (dlg && !dlg.open) dlg.showModal();
+        return;
+      }
+      const inDialog = btn.closest("dialog");
+      if (inDialog && inDialog.id === "targets-dialog") return;
+      if (inDialog) inDialog.close();
       if (action === "set-suggest") {
         // Evasion (v0.3.2), Haste and PDT (v0.3.3): no choices to make first, straight to the suggestion.
         wizard.hidden = false;

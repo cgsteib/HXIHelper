@@ -170,7 +170,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.4.4 (the owner approved it for the Treasure Hunter selector, the next patch version). The version number changes only when the owner
+- **Versioning:** the app is at version 0.4.5 (the owner approved it for gearsets by job, Suggest available gear and Gear targets, the next patch version). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -669,6 +669,22 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
       without PDT. Magic and breath damage taken don't count.
     - Haste or damage taken that applies only in some situations (latent effects, sets, pets)
       doesn't count, as in Total stats.
+  - *(v0.4.5)* The **Suggest gear** panel has two buttons, each opening a window:
+    - **Suggest available gear**: Weapon skill…, Evasion, Haste and PDT, which work as above
+      (choosing one closes the window and shows the suggestion in the panel).
+    - **Gear targets**: the best gear in the game for a use, whether the character owns it or not,
+      to know what to go after. The uses match **Suggest available gear**: **Weapon skill…**,
+      **Evasion**, **Haste** and **PDT**, each scored as its suggestion is. Weapon skill… first asks
+      for a weapon and one of its weapon skills (with the same notes on requirements); the weapon slot
+      (Main, or Ranged for a ranged weapon skill; Ranged and Ammo for throwing) then lists only
+      weapons of that type, counting their damage (only the named weapon for a relic or mythic
+      skill), other hands get no weapons, Main is skipped for a ranged weapon skill, and Sub only
+      takes grips with a two-handed weapon.
+      After choosing a use, pick an item slot (Main … Feet; one Ear and one Ring); the window lists the
+      gear for that slot the gearset's job can equip at the character's level, best score first
+      (up to 30, and how many help in all), out-of-era gear left out. Each row has the item (linked
+      to its Weapons / Armor page, marked *owned* or *in this set*), its level, score, the stats
+      that count, all its stats, and a link to its page on the HorizonXI wiki.
   - Problems are flagged on the slot instead of blocking: an item the job can't equip, one above
     the job's level, gear the character no longer owns.
 - Private notes work on the Profile tab, each character and each gearset.
@@ -686,10 +702,15 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
   Each line has a fill meter, "used / maximum" and the points spent. Clicking a line opens its
   − / + controls, one line at a time. Locked jobs are listed in a single line at the end.
 - **Gear:** the slot tabs as a compact grid with counts. Each item is one line: name, jobs,
-  level, quantity and a ✕ to remove it. A search box adds gear; results only appear once you
+  level, quantity and a ✕ to remove it. *(v0.4.5)* The slot's list scrolls in its own pane
+  (about eight rows show), so the panel stays short. A search box adds gear; results only appear once you
   type. **Paste wiki link** opens the box for adding a missing item.
-- **Gearsets:** **New gearset** opens a small form (job and name). Each gearset is one line: its
-  job, name, its first three pieces, and a 16-segment bar showing how many slots are filled.
+- **Gearsets:** **New gearset** opens a small form (job and name). *(v0.4.5)* Gearsets are grouped
+  by job in collapsible panels, in job order; each panel's heading shows the job, the character's
+  level in it and how many gearsets it has. Inside, each gearset is one line (A–Z): its name, its
+  first three pieces, and a 16-segment bar showing how many slots are filled. A character with
+  gearsets for one job only sees that panel open. Which panels are open is remembered for each
+  character in the browser, and coming back from a gearset opens that gearset's job.
 - The selected job and the open merit line survive the reload after a change. They're
   remembered for the browser tab only. The open gear tab stays in the page address.
 
@@ -880,6 +901,7 @@ their zones, from the HorizonXI wiki.
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-23 | v0.4.5: the profile page groups gearsets in a collapsible panel per job; the gearset page's Suggest gear panel opens two windows: Suggest available gear (the existing buttons) and Gear targets (best gear per slot for a weapon skill, evasion, haste or PDT, owned or not, with wiki links); the profile's Gear panel scrolls the chosen slot's list | Owner request |
 | 2026-12-20 | v0.4.4: Treasure Hunter selector (TH0–TH4, HorizonXI's limit) for drop rates on zone, mob and item pages, using LandSandBoat's TH table; numeric chances and one_of shares read correctly | Owner request. Rates are worked out in the page from each roll's base chance, so no extra data is needed; the fix replaces v0.4.3's tables, so zone files are read again once |
 | 2026-12-20 | v0.4.3: drop rates from LandSandBoat beside mob drops on zone and mob pages and in a column on item pages; footer credits LandSandBoat | Owner request. Rates are LandSandBoat's (HorizonXI may differ, and its own mobs have none); only changed zone files are downloaded again |
 | 2026-12-19 | v0.4.2: Items tab and a page per item (drops, steals, fishing, recipes making and using it); mob drops and recipe results and ingredients link to it | Owner request (next patch version). Built from existing data, so nothing new is downloaded |

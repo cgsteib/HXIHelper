@@ -114,6 +114,8 @@
 
   {% for s in item_slots %}
   <div class="tab-panel" role="tabpanel" id="panel-{{ s }}" aria-labelledby="tab-{{ s }}" data-slot="{{ s }}" hidden>
+    {# v0.4.5: the slot's gear scrolls inside the panel, so a long list doesn't stretch the page. #}
+    <div class="gear-scroll" tabindex="0" aria-label="{{ s }} gear owned">
     {% for g in gear[s] %}
     <div class="gear-row" data-key="{{ g.key }}">
       <span class="gr-name"><a href="/equipment/item/{{ g.key|urlq }}">{{ g.row.name }}</a>{% if g.row.out_of_era %} <span class="badge ooe">Out of era</span>{% endif %}
@@ -125,6 +127,7 @@
     {% else %}
     <p class="muted small empty-slot">No {{ s|lower }} gear yet.</p>
     {% endfor %}
+    </div>
 
     <div class="add-gear">
       <div class="add-gear-bar">
@@ -143,12 +146,14 @@
   {% if unknown_gear %}
   <div class="tab-panel" role="tabpanel" id="panel-Other" aria-labelledby="tab-Other" data-slot="Other" hidden>
     <p class="muted small">These items were in the Weapons / Armor lists when added but aren't any more.</p>
+    <div class="gear-scroll" tabindex="0" aria-label="Unlisted gear owned">
     {% for g in unknown_gear %}
     <div class="gear-row" data-key="{{ g.key }}">
       <span class="gr-name">{{ g.key }}</span><span></span><span class="small">× {{ g.qty }}</span>
       <button type="button" class="icon-btn" data-action="remove-item" data-name="{{ g.key }}" aria-label="Remove {{ g.key }}">✕</button>
     </div>
     {% endfor %}
+    </div>
   </div>
   {% endif %}
 </section>
@@ -160,13 +165,21 @@
     <label>Name <input type="text" name="name" maxlength="40" placeholder="e.g. TP set" required></label>
     <button type="submit" class="btn small">Create</button>
   </form>
-  {% for g in gearsets %}
-  <a class="gs-row" href="/profile/{{ char.id }}/gearset/{{ g.id }}">
-    <span class="gs-job">{{ g.abbr }}</span>
-    <span class="gs-name"><strong>{{ g.name }}</strong>
-      <span class="muted small">{% if g.pieces %}{{ g.pieces[:3]|join(' · ') }}{% if g.pieces|length > 3 %} …{% endif %}{% else %}empty{% endif %}</span></span>
-    <span class="gs-fill" title="{{ g.filled }} of 16 slots filled">{{ meter(g.filled, 16) }}<span class="visually-hidden">{{ g.filled }} of 16 slots filled</span></span>
-  </a>
+  {% for grp in gearset_groups %}
+  <details class="weapon-panel gs-group" data-gs-job="{{ grp.abbr }}"{% if gearset_groups|length == 1 %} open{% endif %}>
+    <summary><span class="gs-job">{{ grp.abbr }}</span>
+      <span class="weapon-name">{{ grp.name }}</span>
+      <span class="muted small">{% if grp.level %}level {{ grp.level }} · {% endif %}{{ grp.sets|length }} gearset{{ '' if grp.sets|length == 1 else 's' }}</span></summary>
+    <div class="weapon-body">
+    {% for g in grp.sets %}
+    <a class="gs-row" href="/profile/{{ char.id }}/gearset/{{ g.id }}">
+      <span class="gs-name"><strong>{{ g.name }}</strong>
+        <span class="muted small">{% if g.pieces %}{{ g.pieces[:3]|join(' · ') }}{% if g.pieces|length > 3 %} …{% endif %}{% else %}empty{% endif %}</span></span>
+      <span class="gs-fill" title="{{ g.filled }} of 16 slots filled">{{ meter(g.filled, 16) }}<span class="visually-hidden">{{ g.filled }} of 16 slots filled</span></span>
+    </a>
+    {% endfor %}
+    </div>
+  </details>
   {% else %}
   <p class="muted small">No gearsets yet. Click <strong>New gearset</strong>, pick a job and give the set a name.</p>
   {% endfor %}

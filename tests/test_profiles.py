@@ -122,6 +122,9 @@ def test_profiles(tmp_path):
             assert 'role="tablist"' in text and 'id="panel-Head"' in text and 'id="panel-Ring"' in text
             assert 'id="tab-Main"' in text and '<span class="tab-count">3</span>' in text  # 2 swords + Conqueror
             assert "No ring gear yet." in text
+            # The chosen slot's gear scrolls in its own pane (v0.4.5).
+            head = text.split('id="panel-Head"')[1].split('class="add-gear"')[0]
+            assert '<div class="gear-scroll"' in head and "Emperor Hairpin" in head
             # "I have this" on the item page
             text = await (await client.get("/equipment/item/emperor%20hairpin")).text()
             assert 'id="i-have-this"' in text and "Owned by" in text and ">Aldo<" in text
@@ -132,6 +135,23 @@ def test_profiles(tmp_path):
             gid = (await r.json())["id"]
             text = await (await client.get(f"/profile/{cid}/gearset/{gid}")).text()
             assert "TP set" in text and 'data-slot="ear2"' in text
+
+            # The profile page groups gearsets in a collapsible panel per job, in job order (v0.4.5);
+            # a lone job's panel starts open.
+            text = await (await client.get(f"/profile/{cid}")).text()
+            assert '<details class="weapon-panel gs-group" data-gs-job="WAR" open>' in text
+            extra = []
+            for abbr, name in (("PLD", "Tank"), ("WAR", "Acc set")):
+                r = await client.post(f"{base}/gearsets", json={"abbr": abbr, "name": name}, headers=H)
+                extra.append((await r.json())["id"])
+            text = await (await client.get(f"/profile/{cid}")).text()
+            war = text.index('data-gs-job="WAR"')
+            pld = text.index('data-gs-job="PLD"')
+            assert war < pld and text.count('class="weapon-panel gs-group"') == 2 and " open>" not in text[war - 60:pld]
+            assert "level 30 · 2 gearsets" in text[war:pld] and "level 20 · 1 gearset<" in text[pld:]
+            assert text.index("Acc set", war) < text.index("TP set", war) < pld      # A–Z within a job
+            for x in extra:
+                assert (await client.delete(f"/api/gearsets/{x}", headers=H)).status == 200
 
             async def cands(slot, **q):
                 r = await client.get(f"/api/gearsets/{gid}/candidates/{slot}", params=q)

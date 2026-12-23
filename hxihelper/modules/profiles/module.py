@@ -13,6 +13,7 @@ from aiohttp import web
 
 from ...web.render import render
 from ..base import Module
+from ..equipment.module import item_url as gear_url
 from . import (
     DUAL_WIELD,
     GEAR_SLOTS,
@@ -32,6 +33,7 @@ from .stats import stat_change, total_stats
 from .store import ProfilesStore
 from .suggest import (
     STAT_SETS,
+    TARGET_KINDS,
     TP_SLOTS,
     requirement_notes,
     score_item,
@@ -325,6 +327,7 @@ class ProfilesModule(Module):
             web.get("/api/gearsets/{gid}/ws-options", self.api_ws_options),
             web.post("/api/gearsets/{gid}/ws-suggest", self.api_ws_suggest),
             web.post("/api/gearsets/{gid}/evasion-suggest", self.api_evasion_suggest),
+            web.get("/api/gearsets/{gid}/targets/{kind}", self.api_targets),
             web.post("/api/gearsets/{gid}/set-suggest/{kind}", self.api_set_suggest),
             web.get("/api/gearsets/{gid}/candidates/{slot}", self.api_candidates),
         ]
@@ -398,13 +401,21 @@ class ProfilesModule(Module):
             pieces = [set_rows[k].name if k in set_rows else k
                       for sid in order if (k := g["slots"].get(sid))]
             gearsets.append({**g, "pieces": pieces, "filled": len(pieces)})
+        # v0.4.5: the profile page shows gearsets in a collapsible panel per job, in job order.
+        levels = {j["abbr"]: j["level"] for j in owned}
+        gearset_groups: list[dict] = []
+        for g in gearsets:
+            if not gearset_groups or gearset_groups[-1]["abbr"] != g["abbr"]:
+                gearset_groups.append({"abbr": g["abbr"], "name": names.get(g["abbr"], g["abbr"]),
+                                       "level": levels.get(g["abbr"]), "sets": []})
+            gearset_groups[-1]["sets"].append(g)
         stats = {"top": top, "at75": sum(1 for j in owned if j["level"] >= MAX_LEVEL), "jobs": len(owned),
                  "merits": merits["spent"], "gear": sum(char["items"].values()), "gearsets": len(gearsets)}
         icons = {a: f"/jobs/icon/{a}" for a in names}
         return await render(request, "profiles/character.html", {
             "char": char, "jobs": owned, "all_jobs": all_jobs, "merits": merits, "merit_rows": merit_rows,
             "locked_jobs": locked, "gear": gear, "unknown_gear": unknown, "item_slots": ITEM_SLOTS,
-            "gearsets": gearsets, "job_names": names, "icons": icons, "stats": stats,
+            "gearsets": gearsets, "gearset_groups": gearset_groups, "job_names": names, "icons": icons, "stats": stats,
             "min_level": MIN_LEVEL, "max_level": MAX_LEVEL, "item_count": stats["gear"],
             "races": [{"id": race_id(r, x), "label": race_label(r, x)} for r, x in RACES],
             "race_now": race_id(char["race"], char["sex"]) if char.get("race") else "",
@@ -426,6 +437,7 @@ class ProfilesModule(Module):
             "char": char, "gs": gs, "slots": slots, "job_name": job_name,
             "level": char["jobs"].get(gs["abbr"], {}).get("level"),
             "rows": [slots[i:i + 4] for i in range(0, len(slots), 4)], "totals": totals,
+            "item_slots": ITEM_SLOTS,
         }, note_key=f"gearset:{gs['id']}", note_title=f"Gearset: {gs['name']} ({char['name']}, {gs['abbr']})",
             page_title=f"{gs['name']} · {char['name']}")
 
@@ -763,6 +775,70 @@ class ProfilesModule(Module):
             slots.append(entry)
         return web.json_response({"title": spec["title"], "kind": kind, "weights": weights["explain"],
                                   "slots": slots})
+
+    async def api_targets(self, request: web.Request):
+        """Gear targets (v0.4.5): the best gear for a use in one item slot, from all the gear the wiki
+        lists (owned or not) that the gearset's job can equip at the character's level. The use is
+        evasion, haste, PDT, or a weapon skill (kind "ws", with ?category=…&ws=…)."""
+        kind = request.match_info["kind"]
+        if kind not in TARGET_KINDS and kind != "ws":
+            raise _bad("Unknown kind of gear target.")
+        item_slot = request.query.get("slot", "")
+        if item_slot not in ITEM_SLOTS:
+            raise _bad("Unknown slot.")
+        char, gs = await self._gearset(request)
+        job, level = gs["abbr"], char["jobs"].get(gs["abbr"], {}).get("level", MIN_LEVEL)
+        job_name = dict(self.job_names()).get(job, job)
+        rows = await self._equipment.slot_items([item_slot], job=job, max_level=level, limit=5000)
+        note, ws_info = "", None
+        if kind == "ws":
+            category, ws_name = request.query.get("category", ""), request.query.get("ws", "")
+            types = {t["category"]: t for t in (await self._jobs.weapon_types(job) if self._jobs else [])}
+            if category not in types:
+                raise _bad(f"{job} can't use that weapon type.")
+            wtype = types[category]
+            ws = next((w for w in await self._equipment.weapon_skills(category) if w.name == ws_name), None)
+            if ws is None:
+                raise _bad("Unknown weapon skill.")
+            weights = weights_for({"modifiers": ws.modifiers, "description": ws.description}, category)
+            req = requirement_notes(ws.requirements, job_name, wtype["caps"].get(level) if wtype["caps"] else None)
+            label = ws.name
+            ws_info = {"name": ws.name, "weapon": wtype["skill"], "notes": req["notes"]}
+            # As in the weapon-skill suggestion: the weapon slot holds weapons of this type (only the named
+            # one for a relic or mythic skill) and their damage counts; the other hand gets no weapons.
+            weapon_slots = {"Ranged", "Ammo"} if category == "Throwing" else {"Ranged" if weights["ranged"] else "Main"}
+            if item_slot in weapon_slots:
+                rows = [r for r in rows if r.weapon_type == wtype["skill"] and (not req["equip"] or r.name in req["equip"])]
+                count_dmg = True
+                if not rows:
+                    note = (f"{' or '.join(req['equip'])} is needed for {ws.name}." if req["equip"] else
+                            f"No {wtype['skill'].lower()} a {job_name} can equip at level {level} is listed.")
+            elif item_slot == "Main" and weights["ranged"]:
+                rows, count_dmg = [], False
+                note = f"{ws.name} uses the ranged weapon, so Main doesn't count."
+            elif item_slot == "Sub" and wtype["skill"] in TWO_HANDED:
+                rows, count_dmg = [r for r in rows if not r.weapon_type], False
+                note = f"A {wtype['skill'].lower()} is two-handed: only grips go in Sub."
+            else:
+                if item_slot in ("Main", "Sub"):
+                    rows = [r for r in rows if not r.weapon_type]
+                count_dmg = weights["ranged"] and item_slot == "Ammo"
+        else:
+            weights, label, count_dmg = TARGET_KINDS[kind]["weights"], TARGET_KINDS[kind]["label"], False
+        in_set = set(gs["slots"].values())
+        items = []
+        for r in rows:
+            score, adds = score_item(r, weights, count_dmg)
+            if score <= 0:
+                continue
+            items.append({"key": r.key, "name": r.name, "level": r.level, "score": score, "adds": adds,
+                          "stats": r.stats, "jobs": r.jobs, "owned": char["items"].get(r.key, 0),
+                          "in_set": r.key in in_set, "page": gear_url(r.key),
+                          "wiki": self.ctx.client.url_for(r.title or r.name)})
+        items.sort(key=lambda c: (-c["score"], c["level"] or 0, c["name"].lower()))
+        return web.json_response({"kind": kind, "label": label, "slot": item_slot, "job": job, "job_name": job_name,
+                                  "level": level, "weights": weights["explain"], "ws": ws_info, "note": note,
+                                  "items": items[:30], "total": len(items)})
 
     async def api_candidates(self, request: web.Request):
         char, gs = await self._gearset(request)

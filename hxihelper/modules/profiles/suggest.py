@@ -110,5 +110,10 @@ STAT_SETS = {
     "haste": {"title": "a haste set", "weights": HASTE_WEIGHTS},
     "pdt": {"title": "a PDT (physical damage taken) set", "weights": PDT_WEIGHTS},
 }
+# Gear targets (v0.4.5): the best gear in the game for a use, owned or not. Weapon skills ("ws")
+# are scored per weapon skill, as in the weapon-skill suggestion.
+TARGET_KINDS = {"evasion": {"label": "Evasion", "weights": EVASION_WEIGHTS},
+                "haste": {"label": "Haste", "weights": HASTE_WEIGHTS},
+                "pdt": {"label": "PDT", "weights": PDT_WEIGHTS}}
 # Changing these in the game resets TP, so evasion, haste and PDT sets keep them unless the user picks otherwise.
 TP_SLOTS = {"main", "sub", "range"}

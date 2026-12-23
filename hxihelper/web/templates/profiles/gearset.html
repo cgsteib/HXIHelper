@@ -16,13 +16,69 @@
   <div class="card-head">
     <h2 id="autogen-title">Suggest gear</h2>
     <div class="autogen-buttons">
-      <button type="button" class="btn" data-action="ws-start" aria-expanded="false">Weapon skill…</button>
-      <button type="button" class="btn" data-action="set-suggest" data-kind="evasion" data-what="evasion">Evasion</button>
-      <button type="button" class="btn" data-action="set-suggest" data-kind="haste" data-what="haste">Haste</button>
-      <button type="button" class="btn" data-action="set-suggest" data-kind="pdt" data-what="less physical damage taken"
-              title="Physical damage taken">PDT</button>
+      <button type="button" class="btn" data-action="open-dialog" data-dialog="suggest-dialog" aria-haspopup="dialog">Suggest available gear</button>
+      <button type="button" class="btn" data-action="open-dialog" data-dialog="targets-dialog" aria-haspopup="dialog">Gear targets</button>
     </div>
   </div>
+
+  {# v0.4.5: the suggestion buttons moved into a window. #}
+  <dialog id="suggest-dialog" class="data-tools gs-dialog" aria-labelledby="suggest-dialog-title">
+    <h2 id="suggest-dialog-title">Suggest available gear</h2>
+    <p class="muted small">Suggests a set for "{{ gs.name }}" from the gear {{ char.name }} owns.</p>
+    <div class="data-tools-list">
+      <button type="button" class="menu-item" data-action="ws-start" aria-expanded="false"><strong>Weapon skill…</strong>
+        <span class="muted small">Pick a weapon and weapon skill; gear for what its damage depends on</span></button>
+      <button type="button" class="menu-item" data-action="set-suggest" data-kind="evasion" data-what="evasion"><strong>Evasion</strong>
+        <span class="muted small">Evasion, Evasion skill and AGI</span></button>
+      <button type="button" class="menu-item" data-action="set-suggest" data-kind="haste" data-what="haste"><strong>Haste</strong>
+        <span class="muted small">Gear Haste</span></button>
+      <button type="button" class="menu-item" data-action="set-suggest" data-kind="pdt" data-what="less physical damage taken"><strong>PDT</strong>
+        <span class="muted small">Less physical damage taken</span></button>
+    </div>
+    <form method="dialog" class="data-tools-close"><button class="btn">Close</button></form>
+  </dialog>
+
+  {# v0.4.5: the best gear in the game for a use and a slot, owned or not. #}
+  <dialog id="targets-dialog" class="data-tools gs-dialog targets-dialog" aria-labelledby="targets-dialog-title">
+    <h2 id="targets-dialog-title">Gear targets</h2>
+    <div class="targets-step" data-step="kind">
+      <p class="muted small">The best gear a {{ job_name }} can equip at level {{ level }}, whether {{ char.name }} owns it or not. What should the gear be for?</p>
+      <div class="data-tools-list">
+        <button type="button" class="menu-item" data-action="target-ws-start"><strong>Weapon skill…</strong>
+          <span class="muted small">Pick a weapon and weapon skill; gear for what its damage depends on</span></button>
+        <button type="button" class="menu-item" data-action="target-kind" data-kind="evasion"><strong>Evasion</strong>
+          <span class="muted small">Evasion, Evasion skill and AGI</span></button>
+        <button type="button" class="menu-item" data-action="target-kind" data-kind="haste"><strong>Haste</strong>
+          <span class="muted small">Gear Haste</span></button>
+        <button type="button" class="menu-item" data-action="target-kind" data-kind="pdt"><strong>PDT</strong>
+          <span class="muted small">Less physical damage taken</span></button>
+      </div>
+    </div>
+    <div class="targets-step" data-step="ws" hidden>
+      <p class="muted small">Pick a weapon and one of its weapon skills.</p>
+      <div class="inline-form ws-pickers">
+        <label>Weapon <select class="target-ws-type" aria-label="Weapon type"></select></label>
+        <label>Weapon skill <select class="target-ws-name" aria-label="Weapon skill"></select></label>
+        <button type="button" class="btn primary" data-action="target-ws-next">Choose a slot</button>
+      </div>
+      <div class="target-ws-info small"></div>
+      <p><button type="button" class="link-btn" data-action="target-back" data-to="kind">← Back</button></p>
+    </div>
+    <div class="targets-step" data-step="slot" hidden>
+      <p class="muted small">Which gear slot, for <strong class="target-label"></strong>?</p>
+      <div class="target-slots">
+        {% for sl in item_slots %}<button type="button" class="btn small" data-action="target-slot" data-slot="{{ sl }}">{{ sl }}</button>{% endfor %}
+      </div>
+      <p><button type="button" class="link-btn target-slot-back" data-action="target-back" data-to="kind">← Back</button></p>
+    </div>
+    <div class="targets-step" data-step="result" hidden>
+      <p class="small"><strong class="target-heading"></strong> <button type="button" class="link-btn" data-action="target-back" data-to="slot">← Another slot</button></p>
+      <p class="muted small target-weights"></p>
+      <p class="small warn-text target-note" hidden></p>
+      <div class="target-list" aria-live="polite"></div>
+    </div>
+    <form method="dialog" class="data-tools-close"><button class="btn">Close</button></form>
+  </dialog>
   <div class="ws-wizard" hidden>
     <div class="ws-chooser">
     <p class="muted small">Pick a weapon and one of its weapon skills. HXIHelper looks at what the weapon skill's damage depends on

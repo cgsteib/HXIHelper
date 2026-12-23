@@ -58,6 +58,54 @@ def test_suggest_and_apply(tmp_path):
 
             text = await (await client.get(f"/profile/{cid}/gearset/{gid}")).text()
             assert "Suggest gear" in text and 'data-action="ws-start"' in text
+            # v0.4.5: the panel has two buttons, each opening a window; the suggestion buttons are in the first.
+            assert 'data-dialog="suggest-dialog"' in text and ">Suggest available gear</button>" in text
+            assert 'data-dialog="targets-dialog"' in text and ">Gear targets</button>" in text
+            dlg = text.split('<dialog id="suggest-dialog"')[1].split("</dialog>")[0]
+            assert all(f'data-kind="{k}"' in dlg for k in ("evasion", "haste", "pdt")) and 'data-action="ws-start"' in dlg
+            tdlg = text.split('<dialog id="targets-dialog"')[1].split("</dialog>")[0]
+            assert all(f'data-action="target-kind" data-kind="{k}"' in tdlg for k in ("evasion", "haste", "pdt"))
+            assert 'data-action="target-ws-start"' in tdlg and 'data-slot="Ring"' in tdlg
+
+            # Gear targets: the best gear for evasion in a slot, owned or not, for WAR at 75.
+            assert (await client.get(f"/api/gearsets/{gid}/targets/magic?slot=Head")).status == 400
+            assert (await client.get(f"/api/gearsets/{gid}/targets/evasion?slot=Hat")).status == 400
+            tg = await (await client.get(f"/api/gearsets/{gid}/targets/evasion?slot=Head")).json()
+            assert tg["job"] == "WAR" and tg["level"] == 75 and tg["weights"] == ["Evasion ×1", "Evasion skill ×1", "AGI ×0.5"]
+            assert [(t["name"], t["score"], t["in_set"], t["owned"]) for t in tg["items"]] == [
+                ("Emperor Hairpin", 11.5, True, 1), ("Optical Hat", 10.0, False, 1)]
+            hp = tg["items"][0]
+            assert hp["adds"] == ["AGI +3", "Evasion +10"] and "HP -15" in hp["stats"]
+            assert hp["page"] == "/equipment/item/emperor%20hairpin" and hp["wiki"].endswith("/Emperor_Hairpin")
+            # Gear the character doesn't own is listed too; the level limit and job still apply.
+            await client.put(f"{base}/items", json={"key": "optical hat", "qty": 0}, headers=H)
+            tg = await (await client.get(f"/api/gearsets/{gid}/targets/evasion?slot=Head")).json()
+            assert [(t["name"], t["owned"]) for t in tg["items"]] == [("Emperor Hairpin", 1), ("Optical Hat", 0)]
+            await client.put(f"{base}/jobs/WAR", json={"level": 60}, headers=H)
+            tg = await (await client.get(f"/api/gearsets/{gid}/targets/evasion?slot=Head")).json()
+            assert [t["name"] for t in tg["items"]] == ["Emperor Hairpin"] and tg["level"] == 60    # Optical Hat is Lv. 70
+            await client.put(f"{base}/jobs/WAR", json={"level": 75}, headers=H)
+            await client.put(f"{base}/items", json={"key": "optical hat", "qty": 1}, headers=H)
+            tg = await (await client.get(f"/api/gearsets/{gid}/targets/evasion?slot=Ear")).json()
+            assert tg["items"] == [] and tg["total"] == 0
+            # Haste and PDT targets work the same way (nothing in the test data has either).
+            for kind, label in (("haste", "Haste"), ("pdt", "PDT")):
+                tg = await (await client.get(f"/api/gearsets/{gid}/targets/{kind}?slot=Head")).json()
+                assert tg["label"] == label and tg["ws"] is None and tg["weights"]
+            # A weapon skill: its weapon type in Main, with damage counting; no weapons in Sub.
+            q = "category=Swords&ws=Fast+Blade"
+            tg = await (await client.get(f"/api/gearsets/{gid}/targets/ws?slot=Main&{q}")).json()
+            assert tg["label"] == "Fast Blade" and tg["ws"] == {"name": "Fast Blade", "weapon": "Sword", "notes": []}
+            assert "weapon DMG ×1" in tg["weights"]
+            assert [(t["name"], t["score"], t["owned"]) for t in tg["items"]] == [
+                ("Joyeuse", 36.12, 1), ("Phantom Blade", 20.0, 0), ("Bronze Sword", 6.0, 1)]
+            tg = await (await client.get(f"/api/gearsets/{gid}/targets/ws?slot=Sub&{q}")).json()
+            assert [t["name"] for t in tg["items"]] == ["Lantern Shield"]
+            tg = await (await client.get(f"/api/gearsets/{gid}/targets/ws?slot=Head&{q}")).json()
+            assert [(t["name"], t["adds"]) for t in tg["items"]] == [("Optical Hat", ["Accuracy +10"]),
+                                                                     ("Emperor Hairpin", ["DEX +3"])]
+            assert (await client.get(f"/api/gearsets/{gid}/targets/ws?slot=Main&category=Staves&ws=x")).status == 400
+            assert (await client.get(f"/api/gearsets/{gid}/targets/ws?slot=Main&category=Swords&ws=x")).status == 400
 
             opts = await (await client.get(f"/api/gearsets/{gid}/ws-options")).json()
             types = {t["skill"]: t for t in opts["types"]}
