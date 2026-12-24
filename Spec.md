@@ -170,7 +170,7 @@ flag, and sortable tables.
   [`cgsteib/HXIHelper`](https://github.com/cgsteib/HXIHelper). GitHub Actions builds the Windows
   installer and attaches it to a GitHub Release for each version. Code is pushed to the repository
   only when the owner says so.
-- **Versioning:** the app is at version 0.4.5 (the owner approved it for gearsets by job, Suggest available gear and Gear targets, the next patch version). The version number changes only when the owner
+- **Versioning:** the app is at version 0.4.6 (the owner approved it for Dual Wield, ranged sets and weapons in the suggestions, the next patch version). The version number changes only when the owner
   approves it; any proposed change of version is asked about first, never made as part of other
   work.
 - **App updates:** HXIHelper checks the repository's latest release, at most once a day and only
@@ -595,6 +595,13 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
   (Main, Sub, Ranged, Ammo, Head, Neck, Ear 1, Ear 2, Body, Hands, Ring 1, Ring 2, Back, Waist,
   Legs, Feet); clicking a slot lists the character's owned gear for it, with a search box.
   *(v0.3.3)* The list is in alphabetical order.
+  - *(v0.4.6)* **Dual Wield:** a one-handed weapon (dagger, sword, axe, club, katana) can go in
+    Sub when the gearset's job has Dual Wield: Ninja from level 10, or any other job with Ninja as
+    its support job. A support job's level is half the main job's, capped at the character's own
+    Ninja level, so this needs Ninja 10+ on the profile and the gearset's job at 20+. Sub's list
+    then includes one-handed weapons (with a note saying why); the suggestions and Gear targets list
+    them for Sub too, counting their stats but not their damage. A weapon in Sub without Dual
+    Wield is flagged on the slot, as is a two-handed one.
   - *(v0.3.3)* **Compare:** clicking a slot also shows, under the slot grid, the piece in that slot
     now (name, level, weapon DMG and Delay, and its stats from the wiki), or says the slot is
     empty. Pointing at a piece in the list (or moving to it with the keyboard) shows that piece
@@ -669,12 +676,26 @@ Moved out of Crafting Recipes into its own tab, because fishing works differentl
       without PDT. Magic and breath damage taken don't count.
     - Haste or damage taken that applies only in some situations (latent effects, sets, pets)
       doesn't count, as in Total stats.
+  - *(v0.4.6)* **Weapons in the dropdowns:** in every suggestion and in Gear targets, Main, Sub
+    and Ranged list every usable weapon (owned, for the suggestions), even those that add nothing
+    to the score, best score first: a weapon is often chosen for what the score doesn't see (an
+    added effect, double attacks, a latent effect). Other slots still list only what helps (up to
+    8 in a suggestion). Gear targets says how many of those listed add to the score.
+  - *(v0.4.6)* **Ranged attack** and **Ranged INT attack**, two more set kinds in both windows below
+    (preview and Keep defaults as for Evasion):
+    - Ranged attack: Ranged Attack ×1, STR ×1 (STR adds to ranged attack one for one), Ranged
+      Accuracy ×0.5, AGI ×0.375 (about 0.75 ranged accuracy per AGI, at half), and the DMG of the
+      ranged weapon and ammo ×1.
+    - Ranged INT attack, for bolts and arrows whose added effect is magic damage: INT ×1, Magic
+      Attack Bonus ×1, Magic Accuracy ×0.25, Ranged Accuracy ×0.25 and AGI ×0.2 (the shot still has
+      to land); weapon and ammo DMG don't count.
   - *(v0.4.5)* The **Suggest gear** panel has two buttons, each opening a window:
     - **Suggest available gear**: Weapon skill…, Evasion, Haste and PDT, which work as above
       (choosing one closes the window and shows the suggestion in the panel).
     - **Gear targets**: the best gear in the game for a use, whether the character owns it or not,
       to know what to go after. The uses match **Suggest available gear**: **Weapon skill…**,
-      **Evasion**, **Haste** and **PDT**, each scored as its suggestion is. Weapon skill… first asks
+      **Evasion**, **Haste**, **PDT**, **Ranged attack** and **Ranged INT attack**, each scored as its
+      suggestion is. Weapon skill… first asks
       for a weapon and one of its weapon skills (with the same notes on requirements); the weapon slot
       (Main, or Ranged for a ranged weapon skill; Ranged and Ammo for throwing) then lists only
       weapons of that type, counting their damage (only the named weapon for a relic or mythic
@@ -901,6 +922,7 @@ their zones, from the HorizonXI wiki.
 | 2026-12-16 | Blue Mage, Corsair and Puppetmaster are available on HorizonXI; outdated wiki notes saying otherwise are ignored, and jobs have no out-of-era flag | Owner confirmed |
 | 2026-12-16 | Jobs: skill ranks and the full skill-cap table for weapon, defensive and magic skills; spell MP cost, casting time, element and magic type; merits with description and point costs; pet commands for Summoner, Beastmaster and Puppetmaster. No wiki links; support-job view deferred | Owner's choices |
 | 2026-12-16 | Version stays 0.1.0. The version number only changes when the owner approves it; ask before every change | User direction |
+| 2026-12-24 | v0.4.6: Main, Sub and Ranged dropdowns in the suggestions and Gear targets list every usable weapon, even if it adds nothing to the score; Ranged attack and Ranged INT attack (magic bolts and arrows) in Suggest available gear and Gear targets; one-handed weapons in Sub with Dual Wield from Ninja, as main job (10+) or support job (profile's NIN 10+, gearset job 20+) | Owner request. Support job level taken as half the main job's, capped by the profile's NIN level; the support job's unlock quest isn't tracked |
 | 2026-12-23 | v0.4.5: the profile page groups gearsets in a collapsible panel per job; the gearset page's Suggest gear panel opens two windows: Suggest available gear (the existing buttons) and Gear targets (best gear per slot for a weapon skill, evasion, haste or PDT, owned or not, with wiki links); the profile's Gear panel scrolls the chosen slot's list | Owner request |
 | 2026-12-20 | v0.4.4: Treasure Hunter selector (TH0–TH4, HorizonXI's limit) for drop rates on zone, mob and item pages, using LandSandBoat's TH table; numeric chances and one_of shares read correctly | Owner request. Rates are worked out in the page from each roll's base chance, so no extra data is needed; the fix replaces v0.4.3's tables, so zone files are read again once |
 | 2026-12-20 | v0.4.3: drop rates from LandSandBoat beside mob drops on zone and mob pages and in a column on item pages; footer credits LandSandBoat | Owner request. Rates are LandSandBoat's (HorizonXI may differ, and its own mobs have none); only changed zone files are downloaded again |

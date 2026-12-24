@@ -437,15 +437,17 @@
       targets.querySelector(".target-heading").textContent =
         `${data.ws ? data.ws.name + " (" + data.ws.weapon + ")" : data.label} · ${data.slot} · ${data.job_name} level ${data.level}`;
       targets.querySelector(".target-weights").textContent =
-        `Score: ${data.weights.join(", ")}. ` + (data.total > data.items.length
-          ? `The best ${data.items.length} of ${data.total} pieces that help.` : `${data.total} piece${data.total === 1 ? "" : "s"} help.`);
+        `Score: ${data.weights.join(", ")}. ` +
+        (data.total > data.items.length ? `Showing the best ${data.items.length} of ${data.total}. ` : "") +
+        (data.helping === data.total ? `${data.helping} piece${data.helping === 1 ? "" : "s"} help.`
+          : `${data.helping} add to the score; weapons that don't are listed too.`);
       const noteEl = targets.querySelector(".target-note");
       const notes = [data.note].concat(data.ws ? data.ws.notes : []).filter(Boolean);
       noteEl.hidden = !notes.length;
       noteEl.textContent = notes.join(" · ");
       const list = targets.querySelector(".target-list");
       if (!data.items.length) {
-        list.innerHTML = `<p class="muted">No ${esc(data.slot.toLowerCase())} gear a ${esc(data.job_name)} can equip at level ${data.level} helps ${esc(data.kind === "ws" ? data.label : data.kind === "pdt" ? "PDT" : data.label.toLowerCase())}.</p>`;
+        list.innerHTML = `<p class="muted">No ${esc(data.slot.toLowerCase())} gear a ${esc(data.job_name)} can equip at level ${data.level} helps ${esc(data.kind === "ws" || data.kind === "pdt" ? data.label : data.label.toLowerCase().replace(" int ", " INT "))}.</p>`;
         return;
       }
       list.innerHTML = `<div class="scroll-x"><table class="data compact target-table">
@@ -468,7 +470,7 @@
         targetKind = btn.dataset.kind;
         targetQuery = "";
         const name = btn.querySelector("strong").textContent;
-        targets.querySelector(".target-label").textContent = name === "PDT" ? name : name.toLowerCase();
+        targets.querySelector(".target-label").textContent = name === "PDT" ? name : name.toLowerCase().replace(" int ", " INT ");
         targets.querySelector(".target-slot-back").dataset.to = "kind";
         targetStep("slot");
       } else if (action === "target-ws-start") {

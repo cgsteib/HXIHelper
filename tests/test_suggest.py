@@ -62,9 +62,10 @@ def test_suggest_and_apply(tmp_path):
             assert 'data-dialog="suggest-dialog"' in text and ">Suggest available gear</button>" in text
             assert 'data-dialog="targets-dialog"' in text and ">Gear targets</button>" in text
             dlg = text.split('<dialog id="suggest-dialog"')[1].split("</dialog>")[0]
-            assert all(f'data-kind="{k}"' in dlg for k in ("evasion", "haste", "pdt")) and 'data-action="ws-start"' in dlg
+            assert all(f'data-kind="{k}"' in dlg for k in ("evasion", "haste", "pdt", "ranged", "ranged-int")) and 'data-action="ws-start"' in dlg
             tdlg = text.split('<dialog id="targets-dialog"')[1].split("</dialog>")[0]
-            assert all(f'data-action="target-kind" data-kind="{k}"' in tdlg for k in ("evasion", "haste", "pdt"))
+            assert all(f'data-action="target-kind" data-kind="{k}"' in tdlg
+                       for k in ("evasion", "haste", "pdt", "ranged", "ranged-int"))
             assert 'data-action="target-ws-start"' in tdlg and 'data-slot="Ring"' in tdlg
 
             # Gear targets: the best gear for evasion in a slot, owned or not, for WAR at 75.
@@ -92,6 +93,19 @@ def test_suggest_and_apply(tmp_path):
             for kind, label in (("haste", "Haste"), ("pdt", "PDT")):
                 tg = await (await client.get(f"/api/gearsets/{gid}/targets/{kind}?slot=Head")).json()
                 assert tg["label"] == label and tg["ws"] is None and tg["weights"]
+            # Ranged attack and ranged INT attack (v0.4.6).
+            tg = await (await client.get(f"/api/gearsets/{gid}/targets/ranged?slot=Head")).json()
+            assert tg["label"] == "Ranged attack" and [(t["name"], t["score"]) for t in tg["items"]] == [
+                ("Optical Hat", 5.0), ("Emperor Hairpin", 1.12)]
+            tg = await (await client.get(f"/api/gearsets/{gid}/targets/ranged?slot=Ammo")).json()
+            assert [(t["name"], t["adds"]) for t in tg["items"]] == [("Tathlum", ["DMG 24"])]     # ammo DMG counts
+            tg = await (await client.get(f"/api/gearsets/{gid}/targets/ranged?slot=Ranged")).json()
+            assert [(t["name"], t["adds"]) for t in tg["items"]] == [("Coarse Boomerang", ["DMG 6"])]
+            tg = await (await client.get(f"/api/gearsets/{gid}/targets/ranged-int?slot=Head")).json()
+            assert tg["label"] == "Ranged INT attack" and [(t["name"], t["score"]) for t in tg["items"]] == [
+                ("Optical Hat", 2.5), ("Emperor Hairpin", 0.6)]
+            tg = await (await client.get(f"/api/gearsets/{gid}/targets/ranged-int?slot=Ammo")).json()
+            assert tg["items"] == []                                       # DMG doesn't count for magic ammo
             # A weapon skill: its weapon type in Main, with damage counting; no weapons in Sub.
             q = "category=Swords&ws=Fast+Blade"
             tg = await (await client.get(f"/api/gearsets/{gid}/targets/ws?slot=Main&{q}")).json()
@@ -159,7 +173,9 @@ def test_suggest_and_apply(tmp_path):
             assert slots["body"]["pick"] == "" and slots["body"]["choices"] == []
 
             # Haste and PDT sets (v0.3.3) use the same route; nothing owned here has either.
-            for kind, title in (("haste", "a haste set"), ("pdt", "a PDT (physical damage taken) set")):
+            for kind, title in (("haste", "a haste set"), ("pdt", "a PDT (physical damage taken) set"),
+                                ("ranged", "a ranged attack set"),
+                                ("ranged-int", "a ranged INT attack set (magic bolts and arrows)")):
                 r = await client.post(f"/api/gearsets/{gid}/set-suggest/{kind}", json={}, headers=H)
                 assert r.status == 200, await r.text()
                 got = await r.json()
@@ -168,6 +184,44 @@ def test_suggest_and_apply(tmp_path):
             assert (await client.post(f"/api/gearsets/{gid}/set-suggest/magic", json={}, headers=H)).status == 400
             ev2 = await (await client.post(f"/api/gearsets/{gid}/set-suggest/evasion", json={}, headers=H)).json()
             assert ev2["slots"] == ev["slots"]
+
+            # Dual Wield from Ninja as support job (v0.4.6): with NIN 10+, WAR from level 20 can hold a
+            # one-handed weapon in Sub, in the picker, the suggestions and gear targets.
+            cand = await (await client.get(f"/api/gearsets/{gid}/candidates/sub")).json()
+            assert [i["name"] for i in cand["items"]] == ["Lantern Shield"] and "Dual Wield" not in cand.get("note", "")
+            await client.put(f"{base}/jobs/NIN", json={"level": 12}, headers=H)
+            cand = await (await client.get(f"/api/gearsets/{gid}/candidates/sub")).json()
+            assert [i["name"] for i in cand["items"]] == ["Bronze Sword", "Joyeuse", "Lantern Shield"]
+            assert cand["note"] == "Dual Wield from NIN as support job (NIN 12) lets WAR hold a one-handed weapon in Sub."
+            r = await client.put(f"/api/gearsets/{gid}/slots/sub", json={"key": "bronze sword"}, headers=H)
+            assert r.status == 200, await r.text()
+            text = await (await client.get(f"/profile/{cid}/gearset/{gid}")).text()
+            assert "needs Dual Wield" not in text
+            sug = await (await client.post(f"/api/gearsets/{gid}/ws-suggest", json={"category": "Swords", "ws": "Fast Blade"},
+                                           headers=H)).json()
+            sub = {x["slot"]: x for x in sug["slots"]}["sub"]
+            assert ("joyeuse", ["Accuracy +14"]) in [(c["key"], c["adds"]) for c in sub["choices"]]   # stats, not DMG
+            tg = await (await client.get(f"/api/gearsets/{gid}/targets/ws?slot=Sub&category=Swords&ws=Fast+Blade")).json()
+            # Every usable one-handed weapon is listed for Sub, even ones adding nothing (v0.4.6).
+            assert [(t["name"], t["score"] > 0) for t in tg["items"]] == [
+                ("Joyeuse", True), ("Lantern Shield", True), ("Bronze Sword", False), ("Phantom Blade", False)]
+            assert "Dual Wield" in tg["note"] and tg["total"] == 4 and tg["helping"] == 2
+            # So do the suggestions' Sub dropdowns, while other slots still only list what helps.
+            ev = await (await client.post(f"/api/gearsets/{gid}/set-suggest/evasion", json={}, headers=H)).json()
+            ev = {x["slot"]: x for x in ev["slots"]}
+            assert {"Bronze Sword", "Joyeuse"} <= {c["name"] for c in ev["sub"]["choices"]}
+            assert all(c["score"] > 0 for c in ev["head"]["choices"])
+            sub = {x["slot"]: x for x in sug["slots"]}["sub"]
+            assert "bronze sword" in [c["key"] for c in sub["choices"]] and sub["choices"][0]["score"] > 0
+            # WAR 19 gives a level-9 support job: no Dual Wield, and the sword in Sub is flagged.
+            await client.put(f"{base}/jobs/WAR", json={"level": 19}, headers=H)
+            cand = await (await client.get(f"/api/gearsets/{gid}/candidates/sub")).json()
+            assert "Joyeuse" not in [i["name"] for i in cand["items"]]
+            text = await (await client.get(f"/profile/{cid}/gearset/{gid}")).text()
+            assert "A weapon in Sub needs Dual Wield, which WAR 19 doesn&#39;t have" in text
+            await client.put(f"{base}/jobs/WAR", json={"level": 75}, headers=H)
+            await client.put(f"/api/gearsets/{gid}/slots/sub", json={"key": None}, headers=H)
+            await client.delete(f"{base}/jobs/NIN", headers=H)
 
             # Choosing gear for a slot (v0.3.3): A-Z, with the piece in the slot now and what a swap changes.
             cand = await (await client.get(f"/api/gearsets/{gid}/candidates/head?all=1")).json()

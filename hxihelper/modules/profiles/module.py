@@ -77,6 +77,27 @@ def _int(value, lo: int, hi: int, what: str) -> int:
     return n
 
 
+# Slots where a weapon can go; their dropdowns list every usable weapon (v0.4.6).
+WEAPON_SLOTS = ("main", "sub", "range")
+
+
+def dual_wield(char: dict, job: str, level: int) -> str | None:
+    """Why a gearset's job can hold a one-handed weapon in Sub, or None (v0.4.6). Dual Wield comes
+    from the main job (NIN from 10) or from a support job: its level is half the main job's, capped
+    at the character's own level in it, so WAR 20 with NIN 10 or more has it."""
+    need = DUAL_WIELD.get(job)
+    if need is not None and level >= need:
+        return f"Dual Wield lets {job} hold a one-handed weapon in Sub."
+    for support, need in DUAL_WIELD.items():
+        if support == job:
+            continue
+        support_level = min(char["jobs"].get(support, {}).get("level", 0), level // 2)
+        if support_level >= need:
+            return (f"Dual Wield from {support} as support job ({support} {support_level}) lets {job} "
+                    f"hold a one-handed weapon in Sub.")
+    return None
+
+
 def usable_by(row, job: str) -> bool | None:
     """True/False from the item's job list; None when the wiki lists no jobs."""
     jobs = (row.jobs or "").upper()
@@ -246,8 +267,11 @@ class ProfilesModule(Module):
                         problems.append(f"Needs level {row.level} ({job} is {level}).")
                     if sid == "sub" and main is not None and main.weapon_type in TWO_HANDED:
                         problems.append("Can't be used with a two-handed weapon in Main.")
-                    if sid == "sub" and (row.slot or "").lower() == "main" and level < DUAL_WIELD.get(job, MAX_LEVEL + 1):
-                        problems.append(f"A weapon in Sub needs Dual Wield, which {job} doesn't have at level {level}.")
+                    if sid == "sub" and (row.slot or "").lower() == "main" and not dual_wield(char, job, level):
+                        problems.append(f"A weapon in Sub needs Dual Wield, which {job} {level} doesn't have "
+                                        f"(Ninja 10, or Ninja 10+ as support job from level 20).")
+                    elif sid == "sub" and (row.slot or "").lower() == "main" and row.weapon_type not in ONE_HANDED:
+                        problems.append("Only a one-handed weapon can go in Sub.")
                 owned = char["items"].get(key, 0)
                 if owned == 0:
                     problems.append("Not in this character's gear any more.")
@@ -269,9 +293,10 @@ class ProfilesModule(Module):
             main = (await equipment.items_by_keys([main_key])).get(main_key) if main_key else None
             if main is not None and main.weapon_type in TWO_HANDED and not show_all:
                 return {"items": [], "note": f"{main.name} is two-handed, so nothing can go in Sub."}
-            if show_all or level >= DUAL_WIELD.get(job, MAX_LEVEL + 1):
+            dw = dual_wield(char, job, level)
+            if show_all or dw:
                 weapon_types = ONE_HANDED
-                note = "" if show_all else f"Dual Wield lets {job} hold a one-handed weapon in Sub."
+                note = "" if show_all else dw
         show_ooe = await self.ctx.user.show_out_of_era()
         rows = await equipment.slot_items(
             [SLOT_ITEM[slot]], text=text, job=None if show_all else job, max_level=None if show_all else level,
@@ -655,11 +680,14 @@ class ProfilesModule(Module):
 
         weapon_sid = "range" if weights["ranged"] else "main"
         notes: dict[str, str] = {}
+        dw = dual_wield(char, job, level)
+        dw_sub = (await equipment.slot_items(["Sub"], job=job, max_level=level, keys=owned, weapon_types=ONE_HANDED,
+                                             show_out_of_era=True, limit=500)) if dw else None
 
         def choice(row, count_dmg):
             score, adds = score_item(row, weights, count_dmg)
             return {"key": row.key, "name": row.name, "level": row.level, "score": score, "adds": adds,
-                    "qty": char["items"].get(row.key, 0)}
+                    "qty": char["items"].get(row.key, 0), "weapon": bool(row.weapon_type)}
 
         # The weapon: owned weapons of this type the job can use (and the named one, for relic skills).
         weapons = []
@@ -690,6 +718,11 @@ class ProfilesModule(Module):
                 entry["note"] = f"{best_main.name} is two-handed, so Sub stays empty."
             elif wtype["category"] == "Throwing" and sid in ("range", "ammo") and weapon_choices:
                 choices = weapon_choices if sid == weapon_sid else []
+            elif sid == "sub" and dw_sub is not None and not weights["ranged"]:
+                # Dual Wield (v0.4.6): a one-handed weapon in Sub counts for its stats, not its damage.
+                rows = [r for r in dw_sub if not r.weapon_type or r.weapon_type in ONE_HANDED]
+                choices = sorted((choice(r, False) for r in rows), key=lambda c: -c["score"])
+                entry["note"] = dw
             else:
                 rows = [r for r in await pool(item_slot) if not (r.weapon_type and sid in ("main", "sub"))]
                 choices = sorted((choice(r, weights["ranged"] and sid == "ammo") for r in rows),
@@ -706,7 +739,10 @@ class ProfilesModule(Module):
                 taken[pick["key"]] = taken.get(pick["key"], 0) + 1
                 if sid == "main":
                     best_main = next((r for r in weapons if r.key == pick["key"]), None)
-            entry["choices"] = [c for c in choices if c["score"] > 0 or sid == weapon_sid][:8]
+            # Weapons (v0.4.6): every usable one is offered in Main, Sub and Ranged, even if it adds
+            # nothing to the score: a weapon is often chosen for what the score doesn't see.
+            entry["choices"] = ([c for c in choices if c["score"] > 0 or sid == weapon_sid or c["weapon"]]
+                                if sid in WEAPON_SLOTS else [c for c in choices if c["score"] > 0][:8])
             if pick and pick not in entry["choices"]:
                 entry["choices"].insert(0, pick)
             entry["pick"] = pick["key"] if pick else ("__keep__" if cur_key else "")
@@ -736,21 +772,24 @@ class ProfilesModule(Module):
         owned = list(char["items"])
         current_rows = await equipment.items_by_keys(list(gs["slots"].values()))
         main_now = current_rows.get(gs["slots"].get("main", ""))
+        dw = dual_wield(char, job, level)
         pools: dict[str, list] = {}
         slots, taken = [], {}
         for sid, label, item_slot in GEAR_SLOTS:
             if item_slot not in pools:
                 pools[item_slot] = await equipment.slot_items(
-                    [item_slot], job=job, max_level=level, keys=owned, show_out_of_era=True, limit=500)
+                    [item_slot], job=job, max_level=level, keys=owned, show_out_of_era=True, limit=500,
+                    weapon_types=ONE_HANDED if item_slot == "Sub" and dw else None)
             rows = pools[item_slot]
             if sid in ("main", "sub"):
-                rows = [r for r in rows if not (sid == "sub" and r.weapon_type)]
+                # With Dual Wield (v0.4.6) a one-handed weapon can go in Sub.
+                rows = [r for r in rows if not (sid == "sub" and r.weapon_type and not (dw and r.weapon_type in ONE_HANDED))]
             if sid == "sub" and main_now is not None and main_now.weapon_type in TWO_HANDED:
                 rows = []
             choices = []
             for r in rows:
-                score, adds = score_item(r, weights, False)
-                if score > 0:
+                score, adds = score_item(r, weights, sid in weights.get("dmg_slots", ()))
+                if score > 0 or (sid in WEAPON_SLOTS and r.weapon_type):
                     choices.append({"key": r.key, "name": r.name, "level": r.level, "score": score, "adds": adds,
                                     "qty": char["items"].get(r.key, 0)})
             choices.sort(key=lambda c: -c["score"])
@@ -758,7 +797,7 @@ class ProfilesModule(Module):
             cur = current_rows.get(cur_key) if cur_key else None
             entry = {"slot": sid, "label": label, "note": "",
                      "current": {"key": cur_key, "name": cur.name if cur else cur_key} if cur_key else None,
-                     "choices": choices[:8]}
+                     "choices": choices if sid in WEAPON_SLOTS else choices[:8]}
             pick = None
             if sid in TP_SLOTS:
                 # Swapping these resets TP: keep what's there unless the user chooses a piece.
@@ -789,7 +828,9 @@ class ProfilesModule(Module):
         char, gs = await self._gearset(request)
         job, level = gs["abbr"], char["jobs"].get(gs["abbr"], {}).get("level", MIN_LEVEL)
         job_name = dict(self.job_names()).get(job, job)
-        rows = await self._equipment.slot_items([item_slot], job=job, max_level=level, limit=5000)
+        dw = dual_wield(char, job, level)
+        rows = await self._equipment.slot_items([item_slot], job=job, max_level=level, limit=5000,
+                                                weapon_types=ONE_HANDED if item_slot == "Sub" and dw else None)
         note, ws_info = "", None
         if kind == "ws":
             category, ws_name = request.query.get("category", ""), request.query.get("ws", "")
@@ -819,17 +860,24 @@ class ProfilesModule(Module):
             elif item_slot == "Sub" and wtype["skill"] in TWO_HANDED:
                 rows, count_dmg = [r for r in rows if not r.weapon_type], False
                 note = f"A {wtype['skill'].lower()} is two-handed: only grips go in Sub."
+            elif item_slot == "Sub" and dw and not weights["ranged"]:
+                rows = [r for r in rows if not r.weapon_type or r.weapon_type in ONE_HANDED]
+                count_dmg, note = False, dw
             else:
                 if item_slot in ("Main", "Sub"):
                     rows = [r for r in rows if not r.weapon_type]
                 count_dmg = weights["ranged"] and item_slot == "Ammo"
         else:
-            weights, label, count_dmg = TARGET_KINDS[kind]["weights"], TARGET_KINDS[kind]["label"], False
+            weights, label = TARGET_KINDS[kind]["weights"], TARGET_KINDS[kind]["label"]
+            count_dmg = {"Ranged": "range", "Ammo": "ammo"}.get(item_slot) in weights.get("dmg_slots", ())
+            if item_slot == "Sub" and dw:
+                rows = [r for r in rows if not r.weapon_type or r.weapon_type in ONE_HANDED]
+                note = dw
         in_set = set(gs["slots"].values())
         items = []
         for r in rows:
             score, adds = score_item(r, weights, count_dmg)
-            if score <= 0:
+            if score <= 0 and not (item_slot in ("Main", "Sub", "Ranged") and r.weapon_type):
                 continue
             items.append({"key": r.key, "name": r.name, "level": r.level, "score": score, "adds": adds,
                           "stats": r.stats, "jobs": r.jobs, "owned": char["items"].get(r.key, 0),
@@ -838,7 +886,8 @@ class ProfilesModule(Module):
         items.sort(key=lambda c: (-c["score"], c["level"] or 0, c["name"].lower()))
         return web.json_response({"kind": kind, "label": label, "slot": item_slot, "job": job, "job_name": job_name,
                                   "level": level, "weights": weights["explain"], "ws": ws_info, "note": note,
-                                  "items": items[:30], "total": len(items)})
+                                  "items": items[:30], "total": len(items),
+                                  "helping": sum(1 for c in items if c["score"] > 0)})
 
     async def api_candidates(self, request: web.Request):
         char, gs = await self._gearset(request)
